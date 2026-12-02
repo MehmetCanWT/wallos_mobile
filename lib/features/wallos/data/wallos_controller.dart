@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:wallos_mobile/core/l10n/app_strings.dart';
 import 'package:wallos_mobile/core/theme/wallos_theme.dart';
 import 'package:wallos_mobile/features/wallos/data/connection_store.dart';
 import 'package:wallos_mobile/features/wallos/data/icon_search_service.dart';
@@ -43,6 +44,9 @@ class WallosController extends ChangeNotifier {
   WallosUser? user;
   WallosSettings settings = const WallosSettings();
   ThemeMode themeMode = ThemeMode.system;
+  String languageCode = 'en';
+
+  AppStrings get l10n => AppStrings.of(languageCode);
 
   List<WallosCurrency> currencies = const <WallosCurrency>[];
   List<WallosCategory> categories = const <WallosCategory>[];
@@ -96,6 +100,7 @@ class WallosController extends ChangeNotifier {
     notifyListeners();
     try {
       themeMode = await _store.loadThemeMode();
+      languageCode = await _store.loadLanguageCode();
       final saved = await _store.loadConfig();
       if (saved != null && saved.isValid) {
         serverConfig = WallosServerConfig(
@@ -106,7 +111,10 @@ class WallosController extends ChangeNotifier {
         try {
           await refreshAll();
         } catch (e) {
-          errorMessage = e.toString();
+          errorMessage = WallosApiClient.sanitizeErrorMessage(
+            e,
+            lang: languageCode,
+          );
         }
       }
     } finally {
@@ -126,7 +134,7 @@ class WallosController extends ChangeNotifier {
       final normalizedUrl = WallosApiClient.normalizeBaseUrl(baseUrl);
       final cleanKey = apiKey.trim();
       if (cleanKey.isEmpty) {
-        throw const WallosApiException('API anahtarı boş olamaz');
+        throw WallosApiException(l10n.apiKeyEmptyError);
       }
       final nextConfig = WallosServerConfig(
         baseUrl: normalizedUrl,
@@ -138,7 +146,10 @@ class WallosController extends ChangeNotifier {
       await _store.saveConfig(nextConfig);
       return true;
     } catch (e) {
-      errorMessage = WallosApiClient.sanitizeErrorMessage(e);
+      errorMessage = WallosApiClient.sanitizeErrorMessage(
+        e,
+        lang: languageCode,
+      );
       serverConfig = null;
       _client?.close();
       _client = null;
@@ -222,7 +233,10 @@ class WallosController extends ChangeNotifier {
       notificationSummary = await _safeOptional(client.getNotificationSettings);
       adminSettings = await _safeOptional(client.getAdminSettings);
     } catch (e) {
-      errorMessage = WallosApiClient.sanitizeErrorMessage(e);
+      errorMessage = WallosApiClient.sanitizeErrorMessage(
+        e,
+        lang: languageCode,
+      );
       rethrow;
     } finally {
       isRefreshing = false;
@@ -269,6 +283,14 @@ class WallosController extends ChangeNotifier {
     }
   }
 
+  Future<void> setLanguageCode(String code) async {
+    final normalized = code == 'tr' ? 'tr' : 'en';
+    if (languageCode == normalized) return;
+    languageCode = normalized;
+    notifyListeners();
+    await _store.saveLanguageCode(normalized);
+  }
+
   Future<void> toggleLightDark() async {
     final next = themeMode == ThemeMode.dark ? ThemeMode.light : ThemeMode.dark;
     await setThemeMode(next);
@@ -284,7 +306,10 @@ class WallosController extends ChangeNotifier {
       await client.updateSettings(<String, String>{'color_theme': themeKey});
     } catch (e) {
       settings = settings.copyWith(colorTheme: prev);
-      errorMessage = e.toString();
+      errorMessage = WallosApiClient.sanitizeErrorMessage(
+        e,
+        lang: languageCode,
+      );
       notifyListeners();
     }
   }
@@ -317,7 +342,10 @@ class WallosController extends ChangeNotifier {
       }
     } catch (e) {
       settings = prev;
-      errorMessage = e.toString();
+      errorMessage = WallosApiClient.sanitizeErrorMessage(
+        e,
+        lang: languageCode,
+      );
       notifyListeners();
     }
   }
@@ -339,7 +367,10 @@ class WallosController extends ChangeNotifier {
       });
     } catch (e) {
       settings = prev;
-      errorMessage = e.toString();
+      errorMessage = WallosApiClient.sanitizeErrorMessage(
+        e,
+        lang: languageCode,
+      );
       notifyListeners();
     }
   }
@@ -370,7 +401,10 @@ class WallosController extends ChangeNotifier {
       });
     } catch (e) {
       settings = prev;
-      errorMessage = e.toString();
+      errorMessage = WallosApiClient.sanitizeErrorMessage(
+        e,
+        lang: languageCode,
+      );
       notifyListeners();
     }
   }
@@ -385,7 +419,10 @@ class WallosController extends ChangeNotifier {
       await client.updateSettings(<String, String>{'css': css});
     } catch (e) {
       settings = prev;
-      errorMessage = e.toString();
+      errorMessage = WallosApiClient.sanitizeErrorMessage(
+        e,
+        lang: languageCode,
+      );
       notifyListeners();
     }
   }
@@ -843,7 +880,7 @@ class WallosController extends ChangeNotifier {
 
   Future<void> cloneSubscription(WallosSubscription sub) async {
     final draft = WallosSubscriptionDraft(
-      name: '${sub.name} (Kopya)',
+      name: l10n.cloneName(sub.name),
       price: sub.price,
       currencyId: sub.currencyId,
       cycle: sub.cycle,

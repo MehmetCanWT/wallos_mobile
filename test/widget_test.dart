@@ -14,6 +14,7 @@ import 'package:wallos_mobile/main.dart';
 class _InMemoryStore implements ConnectionStore {
   WallosServerConfig? _config;
   ThemeMode _themeMode = ThemeMode.light;
+  String _languageCode = 'en';
 
   @override
   Future<void> clearConfig() async => _config = null;
@@ -22,10 +23,16 @@ class _InMemoryStore implements ConnectionStore {
   Future<WallosServerConfig?> loadConfig() async => _config;
 
   @override
+  Future<String> loadLanguageCode() async => _languageCode;
+
+  @override
   Future<ThemeMode> loadThemeMode() async => _themeMode;
 
   @override
   Future<void> saveConfig(WallosServerConfig config) async => _config = config;
+
+  @override
+  Future<void> saveLanguageCode(String code) async => _languageCode = code;
 
   @override
   Future<void> saveThemeMode(ThemeMode mode) async => _themeMode = mode;
@@ -203,7 +210,7 @@ MockClient _buildMockWallosHttp() {
 
 void main() {
   testWidgets(
-    'Wallos connects with API key, toggles dark mode, and navigates all 5 tabs cleanly at 360x780',
+    'Wallos defaults to English, toggles dark mode and Turkish i18n, and navigates all 5 tabs cleanly at 360x780',
     (WidgetTester tester) async {
       tester.view.physicalSize = const Size(360, 780);
       tester.view.devicePixelRatio = 1.0;
@@ -224,8 +231,9 @@ void main() {
       await tester.pumpWidget(WallosApp(controller: controller));
       await tester.pumpAndSettle();
 
-      // Connect screen initially
-      expect(find.text('Self-Hosted Wallos Bağlantısı'), findsOneWidget);
+      // Connect screen initially in English (default)
+      expect(controller.languageCode, 'en');
+      expect(find.text('Connect to Self-Hosted Wallos'), findsOneWidget);
       await tester.enterText(
         find.byType(TextFormField).at(0),
         'https://wallos.example.test',
@@ -234,68 +242,83 @@ void main() {
         find.byType(TextFormField).at(1),
         'test-api-key-1',
       );
-      await tester.tap(find.text('Bağlan'));
+      await tester.tap(find.text('Connect'));
       await tester.pumpAndSettle();
 
       expect(controller.errorMessage, isNull);
       expect(controller.isConnected, isTrue);
       // Dashboard Tab
-      expect(find.text('Merhaba, TestUser'), findsOneWidget);
+      expect(find.text('Hello, TestUser'), findsOneWidget);
       expect(find.text('Acme Cloud Pro'), findsOneWidget);
       expect(tester.takeException(), isNull, reason: 'Dashboard tab');
 
       // Toggle Dark Mode from Header
-      await tester.tap(find.byTooltip('Koyu Mod'));
+      await tester.tap(find.byTooltip('Dark Mode'));
       await tester.pumpAndSettle();
       expect(controller.themeMode, ThemeMode.dark);
       expect(tester.takeException(), isNull, reason: 'Dark mode toggle');
 
-      // Abonelikler Tab
-      await tester.tap(find.text('Abonelikler'));
+      // Subscriptions Tab
+      await tester.tap(find.text('Subscriptions'));
       await tester.pumpAndSettle();
       expect(find.text('Acme Cloud Pro'), findsOneWidget);
-      expect(tester.takeException(), isNull, reason: 'Abonelikler tab');
+      expect(tester.takeException(), isNull, reason: 'Subscriptions tab');
 
-      // Takvim Tab
-      await tester.tap(find.text('Takvim'));
+      // Calendar Tab
+      await tester.tap(find.text('Calendar'));
       await tester.pumpAndSettle();
-      expect(find.text('Aylık İstatistikler'), findsOneWidget);
-      expect(tester.takeException(), isNull, reason: 'Takvim tab');
+      expect(find.text('Monthly Statistics'), findsOneWidget);
+      expect(tester.takeException(), isNull, reason: 'Calendar tab');
 
-      // İstatistik Tab
-      await tester.tap(find.text('İstatistik'));
+      // Stats Tab
+      await tester.tap(find.text('Stats'));
       await tester.pumpAndSettle();
-      expect(find.text('Genel İstatistikler'), findsOneWidget);
-      expect(tester.takeException(), isNull, reason: 'İstatistik tab');
+      expect(find.text('Overall Statistics'), findsOneWidget);
+      expect(tester.takeException(), isNull, reason: 'Stats tab');
 
-      // Ayarlar Tab
-      await tester.tap(find.text('Ayarlar'));
+      // Settings Tab
+      await tester.tap(find.text('Settings'));
       await tester.pumpAndSettle();
-      expect(find.text('Görünüm ve Tema'), findsOneWidget);
-      expect(tester.takeException(), isNull, reason: 'Ayarlar tab');
+      expect(find.text('Appearance & Theme'), findsOneWidget);
+      expect(tester.takeException(), isNull, reason: 'Settings tab');
+
+      // Switch Language -> Türkçe -> English at top of Settings
+      await tester.tap(find.text('Türkçe'));
+      await tester.pumpAndSettle();
+      expect(controller.languageCode, 'tr');
+      expect(await store.loadLanguageCode(), 'tr');
+      expect(find.text('Ayarlar'), findsOneWidget);
+      expect(find.text('Panel'), findsOneWidget);
+      expect(tester.takeException(), isNull, reason: 'Turkish language switch');
+
+      await tester.tap(find.text('English'));
+      await tester.pumpAndSettle();
+      expect(controller.languageCode, 'en');
+      expect(await store.loadLanguageCode(), 'en');
+      expect(find.text('Dashboard'), findsOneWidget);
 
       await tester.scrollUntilVisible(
-        find.text('İkon ve Logo Ayarları'),
+        find.text('Icon & Logo Settings'),
         200,
         scrollable: find.byType(Scrollable).first,
       );
-      expect(find.text('İkon ve Logo Ayarları'), findsOneWidget);
+      expect(find.text('Icon & Logo Settings'), findsOneWidget);
 
       await tester.scrollUntilVisible(
-        find.text('Yönetici (Admin) Ayarları'),
+        find.text('Admin Settings'),
         250,
         scrollable: find.byType(Scrollable).first,
       );
-      expect(find.text('Yönetici (Admin) Ayarları'), findsOneWidget);
+      expect(find.text('Admin Settings'), findsOneWidget);
 
-      // Panel + Add Subscription modal (auto next date + icon search)
-      await tester.tap(find.text('Panel'));
+      // Dashboard + Add Subscription modal (auto next date + icon search)
+      await tester.tap(find.text('Dashboard'));
       await tester.pumpAndSettle();
-      await tester.tap(find.byTooltip('Abonelik Ekle'));
+      await tester.tap(find.byTooltip('Add Subscription'));
       await tester.pumpAndSettle();
-      expect(find.text('Yeni Abonelik Ekle'), findsOneWidget);
-      expect(find.text('Otomatik Hesapla'), findsOneWidget);
-      expect(find.text('İkon Ara'), findsOneWidget);
+      expect(find.text('Add Subscription'), findsOneWidget);
+      expect(find.text('Auto Calculate'), findsOneWidget);
+      expect(find.text('Find Icon'), findsOneWidget);
       expect(tester.takeException(), isNull, reason: 'Subscription form');
     },
   );

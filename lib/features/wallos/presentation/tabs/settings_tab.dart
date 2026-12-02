@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
 import 'package:url_launcher/url_launcher.dart';
+import 'package:wallos_mobile/core/l10n/app_strings.dart';
 import 'package:wallos_mobile/core/theme/wallos_theme.dart';
 import 'package:wallos_mobile/core/utils/format_utils.dart';
 import 'package:wallos_mobile/features/wallos/data/icon_search_service.dart';
@@ -148,28 +149,67 @@ class _SettingsTabState extends State<SettingsTab> {
   Widget build(BuildContext context) {
     _syncFromController();
     final w = context.wallos;
+    final l = context.l10n;
     final c = widget.controller;
+    final lang = c.languageCode;
     final s = c.settings;
     final baseUrl = c.serverConfig?.baseUrl ?? '';
 
-    const accentChoices = <(String, String, Color)>[
-      ('blue', 'Mavi', Color(0xFF2563EB)),
-      ('green', 'Yeşil', Color(0xFF6B8E23)),
-      ('purple', 'Mor', Color(0xFF6D4AFF)),
-      ('red', 'Kırmızı', Color(0xFFF45A40)),
-      ('yellow', 'Sarı', Color(0xFFFFAE00)),
-      ('custom', 'Özel', Color(0xFF64748B)),
+    final accentChoices = <(String, String, Color)>[
+      ('blue', l.accentName('blue'), const Color(0xFF2563EB)),
+      ('green', l.accentName('green'), const Color(0xFF6B8E23)),
+      ('purple', l.accentName('purple'), const Color(0xFF6D4AFF)),
+      ('red', l.accentName('red'), const Color(0xFFF45A40)),
+      ('yellow', l.accentName('yellow'), const Color(0xFFFFAE00)),
+      ('custom', l.accentName('custom'), const Color(0xFF64748B)),
     ];
 
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 16, 16, 88),
       children: <Widget>[
         _SettingsSectionCard(
-          title: 'Görünüm ve Tema',
+          title: l.appearanceAndThemeTitle,
           icon: Icons.palette_outlined,
           children: <Widget>[
             Text(
-              'Tema Modu',
+              l.languageLabel,
+              style: TextStyle(
+                color: w.textMuted,
+                fontSize: 12,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+            const SizedBox(height: 8),
+            SegmentedButton<String>(
+              showSelectedIcon: false,
+              segments: <ButtonSegment<String>>[
+                ButtonSegment<String>(
+                  value: 'en',
+                  label: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(l.languageEnglish),
+                  ),
+                  icon: const Icon(Icons.language, size: 16),
+                ),
+                ButtonSegment<String>(
+                  value: 'tr',
+                  label: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(l.languageTurkish),
+                  ),
+                  icon: const Icon(Icons.translate, size: 16),
+                ),
+              ],
+              selected: <String>{c.languageCode},
+              onSelectionChanged: (Set<String> sel) {
+                if (sel.isNotEmpty) {
+                  unawaited(c.setLanguageCode(sel.first));
+                }
+              },
+            ),
+            const SizedBox(height: 16),
+            Text(
+              l.themeModeLabel,
               style: TextStyle(
                 color: w.textMuted,
                 fontSize: 12,
@@ -179,24 +219,30 @@ class _SettingsTabState extends State<SettingsTab> {
             const SizedBox(height: 8),
             SegmentedButton<ThemeMode>(
               showSelectedIcon: false,
-              segments: const <ButtonSegment<ThemeMode>>[
+              segments: <ButtonSegment<ThemeMode>>[
                 ButtonSegment<ThemeMode>(
                   value: ThemeMode.system,
                   label: FittedBox(
                     fit: BoxFit.scaleDown,
-                    child: Text('Sistem'),
+                    child: Text(l.themeSystem),
                   ),
-                  icon: Icon(Icons.brightness_auto_outlined, size: 16),
+                  icon: const Icon(Icons.brightness_auto_outlined, size: 16),
                 ),
                 ButtonSegment<ThemeMode>(
                   value: ThemeMode.light,
-                  label: FittedBox(fit: BoxFit.scaleDown, child: Text('Açık')),
-                  icon: Icon(Icons.light_mode_outlined, size: 16),
+                  label: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(l.themeLight),
+                  ),
+                  icon: const Icon(Icons.light_mode_outlined, size: 16),
                 ),
                 ButtonSegment<ThemeMode>(
                   value: ThemeMode.dark,
-                  label: FittedBox(fit: BoxFit.scaleDown, child: Text('Koyu')),
-                  icon: Icon(Icons.dark_mode_outlined, size: 16),
+                  label: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(l.themeDark),
+                  ),
+                  icon: const Icon(Icons.dark_mode_outlined, size: 16),
                 ),
               ],
               selected: <ThemeMode>{c.themeMode},
@@ -208,7 +254,7 @@ class _SettingsTabState extends State<SettingsTab> {
             ),
             const SizedBox(height: 16),
             Text(
-              'Wallos Vurgu Rengi',
+              l.accentColorLabel,
               style: TextStyle(
                 color: w.textMuted,
                 fontSize: 12,
@@ -274,21 +320,27 @@ class _SettingsTabState extends State<SettingsTab> {
                   Expanded(
                     child: TextField(
                       controller: _mainColorCtrl,
-                      decoration: const InputDecoration(labelText: 'Ana Renk'),
+                      decoration: InputDecoration(
+                        labelText: l.customMainColorLabel,
+                      ),
                     ),
                   ),
                   const SizedBox(width: 8),
                   Expanded(
                     child: TextField(
                       controller: _accentColorCtrl,
-                      decoration: const InputDecoration(labelText: 'Vurgu'),
+                      decoration: InputDecoration(
+                        labelText: l.customAccentColorLabel,
+                      ),
                     ),
                   ),
                   const SizedBox(width: 8),
                   Expanded(
                     child: TextField(
                       controller: _hoverColorCtrl,
-                      decoration: const InputDecoration(labelText: 'Hover'),
+                      decoration: InputDecoration(
+                        labelText: l.customHoverColorLabel,
+                      ),
                     ),
                   ),
                 ],
@@ -301,17 +353,17 @@ class _SettingsTabState extends State<SettingsTab> {
                     accentHex: _accentColorCtrl.text,
                     hoverHex: _hoverColorCtrl.text,
                   );
-                  _showSnack('Özel renkler kaydedildi');
+                  _showSnack(l.customColorsSaved);
                 },
-                child: const Text('Özel Renkleri Kaydet'),
+                child: Text(l.saveCustomColors),
               ),
             ],
             const SizedBox(height: 14),
             TextField(
               controller: _customCssCtrl,
               maxLines: 3,
-              decoration: const InputDecoration(
-                labelText: 'Özel CSS (Web Arayüzü)',
+              decoration: InputDecoration(
+                labelText: l.customCssLabel,
                 hintText: 'body { ... }',
               ),
             ),
@@ -321,33 +373,33 @@ class _SettingsTabState extends State<SettingsTab> {
               child: OutlinedButton(
                 onPressed: () async {
                   await c.updateCustomCss(_customCssCtrl.text);
-                  _showSnack('Özel CSS kaydedildi');
+                  _showSnack(l.customCssSaved);
                 },
-                child: const Text('CSS Kaydet'),
+                child: Text(l.saveCss),
               ),
             ),
           ],
         ),
         const SizedBox(height: 14),
         _SettingsSectionCard(
-          title: 'İkon ve Logo Ayarları',
+          title: l.iconLogoSettingsTitle,
           icon: Icons.image_search_outlined,
           children: <Widget>[
             _SettingSwitch(
-              label: 'Logoların Arka Planını Kaldır',
+              label: l.removeLogoBackground,
               value: s.removeBackground,
               onChanged: (bool v) =>
                   unawaited(c.updateBooleanSetting('remove_background', v)),
             ),
             _SettingSwitch(
-              label: 'Kare Logo Çerçevesi',
+              label: l.squareLogoFrames,
               value: s.squareIcons,
               onChanged: (bool v) =>
                   unawaited(c.updateBooleanSetting('square_icons', v)),
             ),
             const SizedBox(height: 10),
             Text(
-              'Varsayılan İkon Arama Kaynağı',
+              l.defaultIconSource,
               style: TextStyle(
                 color: w.textMuted,
                 fontSize: 12,
@@ -360,7 +412,7 @@ class _SettingsTabState extends State<SettingsTab> {
               runSpacing: 6,
               children: <Widget>[
                 ChoiceChip(
-                  label: const Text('Tümü'),
+                  label: Text(l.all),
                   selected: c.preferredIconSource == IconSearchSource.all,
                   onSelected: (_) =>
                       c.setPreferredIconSource(IconSearchSource.all),
@@ -399,15 +451,15 @@ class _SettingsTabState extends State<SettingsTab> {
                     ),
                   ),
                   icon: const Icon(Icons.search, size: 17),
-                  label: const Text('İkon Bulucuyu Aç'),
+                  label: Text(l.openIconFinder),
                 ),
                 OutlinedButton.icon(
                   onPressed: () {
                     c.iconSearchService.clearCache();
-                    _showSnack('İkon önbelleği temizlendi');
+                    _showSnack(l.iconCacheCleared);
                   },
                   icon: const Icon(Icons.cleaning_services_outlined, size: 17),
-                  label: const Text('Önbelleği Temizle'),
+                  label: Text(l.clearCache),
                 ),
               ],
             ),
@@ -415,54 +467,54 @@ class _SettingsTabState extends State<SettingsTab> {
         ),
         const SizedBox(height: 14),
         _SettingsSectionCard(
-          title: 'Gösterim Ayarları',
+          title: l.displaySettingsTitle,
           icon: Icons.tune_outlined,
           children: <Widget>[
             _SettingSwitch(
-              label: 'Aylık Eşdeğer Fiyatı Göster',
+              label: l.showMonthlyEquivalent,
               value: s.monthlyPrice,
               onChanged: (bool v) =>
                   unawaited(c.updateBooleanSetting('monthly_price', v)),
             ),
             _SettingSwitch(
-              label: 'Ana Para Birimine Çevir',
+              label: l.convertToMainCurrency,
               value: s.convertCurrency,
               onChanged: (bool v) =>
                   unawaited(c.updateBooleanSetting('convert_currency', v)),
             ),
             _SettingSwitch(
-              label: 'Orijinal Fiyatı Parantezde Göster',
+              label: l.showOriginalInParens,
               value: s.showOriginalPrice,
               onChanged: (bool v) =>
                   unawaited(c.updateBooleanSetting('show_original_price', v)),
             ),
             _SettingSwitch(
-              label: 'Döngü İlerleme Çubuğu',
+              label: l.showCycleProgress,
               value: s.showSubscriptionProgress,
               onChanged: (bool v) => unawaited(
                 c.updateBooleanSetting('show_subscription_progress', v),
               ),
             ),
             _SettingSwitch(
-              label: 'Web Mobil Navigasyon (Mobile Nav)',
+              label: l.webMobileNav,
               value: s.mobileNav,
               onChanged: (bool v) =>
                   unawaited(c.updateBooleanSetting('mobile_nav', v)),
             ),
             _SettingSwitch(
-              label: 'Pasifleri Gizle',
+              label: l.hideDisabled,
               value: s.hideDisabled,
               onChanged: (bool v) =>
                   unawaited(c.updateBooleanSetting('hide_disabled', v)),
             ),
             _SettingSwitch(
-              label: 'Pasifleri En Alta Al',
+              label: l.disabledToBottom,
               value: s.disabledToBottom,
               onChanged: (bool v) =>
                   unawaited(c.updateBooleanSetting('disabled_to_bottom', v)),
             ),
             _SettingSwitch(
-              label: 'Takvim Haftası Pazar Başlasın',
+              label: l.weekStartsSunday,
               value: s.weekStartsSunday,
               onChanged: (bool v) =>
                   unawaited(c.updateBooleanSetting('week_starts_sunday', v)),
@@ -474,14 +526,24 @@ class _SettingsTabState extends State<SettingsTab> {
                   <int>[3, 5, 10, 20].contains(s.upcomingPaymentsLimit)
                   ? s.upcomingPaymentsLimit
                   : 5,
-              decoration: const InputDecoration(
-                labelText: 'Panel Yaklaşan Ödeme Limiti',
-              ),
-              items: const <DropdownMenuItem<int>>[
-                DropdownMenuItem<int>(value: 3, child: Text('3 Abonelik')),
-                DropdownMenuItem<int>(value: 5, child: Text('5 Abonelik')),
-                DropdownMenuItem<int>(value: 10, child: Text('10 Abonelik')),
-                DropdownMenuItem<int>(value: 20, child: Text('20 Abonelik')),
+              decoration: InputDecoration(labelText: l.dashboardUpcomingLimit),
+              items: <DropdownMenuItem<int>>[
+                DropdownMenuItem<int>(
+                  value: 3,
+                  child: Text(l.subscriptionsCountOption(3)),
+                ),
+                DropdownMenuItem<int>(
+                  value: 5,
+                  child: Text(l.subscriptionsCountOption(5)),
+                ),
+                DropdownMenuItem<int>(
+                  value: 10,
+                  child: Text(l.subscriptionsCountOption(10)),
+                ),
+                DropdownMenuItem<int>(
+                  value: 20,
+                  child: Text(l.subscriptionsCountOption(20)),
+                ),
               ],
               onChanged: (int? val) {
                 if (val != null) {
@@ -493,7 +555,7 @@ class _SettingsTabState extends State<SettingsTab> {
         ),
         const SizedBox(height: 14),
         _SettingsSectionCard(
-          title: 'Aylık ve Dönem Bütçesi',
+          title: l.budgetSectionTitle,
           icon: Icons.account_balance_wallet_outlined,
           children: <Widget>[
             Row(
@@ -505,8 +567,9 @@ class _SettingsTabState extends State<SettingsTab> {
                       decimal: true,
                     ),
                     decoration: InputDecoration(
-                      labelText:
-                          'Aylık Bütçe (${c.mainCurrency?.code ?? 'Ana'})',
+                      labelText: l.monthlyBudgetFieldLabel(
+                        c.mainCurrency?.code ?? l.mainCodeFallback,
+                      ),
                       hintText: '0.00',
                     ),
                   ),
@@ -518,8 +581,8 @@ class _SettingsTabState extends State<SettingsTab> {
                     keyboardType: const TextInputType.numberWithOptions(
                       decimal: true,
                     ),
-                    decoration: const InputDecoration(
-                      labelText: 'Dönem Bütçesi',
+                    decoration: InputDecoration(
+                      labelText: l.periodBudget,
                       hintText: '0.00',
                     ),
                   ),
@@ -533,19 +596,19 @@ class _SettingsTabState extends State<SettingsTab> {
                   child: DropdownButtonFormField<String>(
                     isExpanded: true,
                     initialValue: _budgetPeriodType,
-                    decoration: const InputDecoration(labelText: 'Dönem Tipi'),
-                    items: const <DropdownMenuItem<String>>[
+                    decoration: InputDecoration(labelText: l.periodTypeLabel),
+                    items: <DropdownMenuItem<String>>[
                       DropdownMenuItem<String>(
                         value: 'monthly',
-                        child: Text('Aylık'),
+                        child: Text(l.periodMonthly),
                       ),
                       DropdownMenuItem<String>(
                         value: 'fortnightly',
-                        child: Text('İki Haftalık'),
+                        child: Text(l.periodFortnightly),
                       ),
                       DropdownMenuItem<String>(
                         value: 'weekly',
-                        child: Text('Haftalık'),
+                        child: Text(l.periodWeekly),
                       ),
                     ],
                     onChanged: (String? val) {
@@ -572,8 +635,8 @@ class _SettingsTabState extends State<SettingsTab> {
                       fit: BoxFit.scaleDown,
                       child: Text(
                         _budgetAnchorDate != null
-                            ? formatWallosDate(_budgetAnchorDate)
-                            : 'Başlangıç Tarihi',
+                            ? formatWallosDate(_budgetAnchorDate, lang: lang)
+                            : l.startDateLabel,
                       ),
                     ),
                   ),
@@ -599,22 +662,22 @@ class _SettingsTabState extends State<SettingsTab> {
                             ? formatYmd(_budgetAnchorDate!)
                             : null,
                       );
-                      _showSnack('Bütçe ayarları kaydedildi');
+                      _showSnack(l.budgetSaved);
                     },
-              child: const Text('Bütçe Ayarlarını Kaydet'),
+              child: Text(l.saveBudgetButton),
             ),
           ],
         ),
         const SizedBox(height: 14),
         _SettingsSectionCard(
-          title: 'Ödeme Yöntemleri (${c.paymentMethods.length})',
+          title: l.paymentMethodsTitle(c.paymentMethods.length),
           icon: Icons.credit_card_outlined,
           children: <Widget>[
             TextField(
               controller: _paymentNameCtrl,
-              decoration: const InputDecoration(
-                labelText: 'Yeni Ödeme Yöntemi Adı',
-                hintText: 'Örn. Banka Kartı',
+              decoration: InputDecoration(
+                labelText: l.newPaymentMethodLabel,
+                hintText: l.newPaymentMethodHint,
               ),
             ),
             const SizedBox(height: 8),
@@ -623,8 +686,8 @@ class _SettingsTabState extends State<SettingsTab> {
                 Expanded(
                   child: TextField(
                     controller: _paymentIconCtrl,
-                    decoration: const InputDecoration(
-                      labelText: 'İkon URL (İsteğe Bağlı)',
+                    decoration: InputDecoration(
+                      labelText: l.iconUrlOptionalLabel,
                       hintText: 'https://.../icon.png',
                     ),
                   ),
@@ -632,7 +695,7 @@ class _SettingsTabState extends State<SettingsTab> {
                 const SizedBox(width: 8),
                 OutlinedButton(
                   onPressed: () => unawaited(_pickIconForPaymentMethod()),
-                  child: const Text('İkon Ara'),
+                  child: Text(l.searchIconButton),
                 ),
                 const SizedBox(width: 6),
                 IconButton.filled(
@@ -678,7 +741,7 @@ class _SettingsTabState extends State<SettingsTab> {
                       ),
                       if (!pm.inUse)
                         IconButton(
-                          tooltip: 'Sil',
+                          tooltip: l.deleteButton,
                           onPressed: c.isMutating
                               ? null
                               : () => unawaited(c.deletePaymentMethod(pm.id)),
@@ -697,25 +760,23 @@ class _SettingsTabState extends State<SettingsTab> {
         ),
         const SizedBox(height: 14),
         _SettingsSectionCard(
-          title: 'Para Birimleri & Döviz Kuru (${c.currencies.length})',
+          title: l.currenciesSectionTitle(c.currencies.length),
           icon: Icons.currency_exchange_outlined,
           children: <Widget>[
             DropdownButtonFormField<int>(
               isExpanded: true,
               initialValue: _fixerProvider,
-              decoration: const InputDecoration(
-                labelText: 'Döviz Kuru Sağlayıcısı',
-              ),
-              items: const <DropdownMenuItem<int>>[
-                DropdownMenuItem<int>(value: 0, child: Text('Fixer.io')),
-                DropdownMenuItem<int>(value: 1, child: Text('APILayer.com')),
-                DropdownMenuItem<int>(
-                  value: 2,
-                  child: Text('Frankfurter (Ücretsiz)'),
+              decoration: InputDecoration(labelText: l.fixerProviderLabel),
+              items: <DropdownMenuItem<int>>[
+                const DropdownMenuItem<int>(value: 0, child: Text('Fixer.io')),
+                const DropdownMenuItem<int>(
+                  value: 1,
+                  child: Text('APILayer.com'),
                 ),
+                DropdownMenuItem<int>(value: 2, child: Text(l.frankfurterFree)),
                 DropdownMenuItem<int>(
                   value: 3,
-                  child: Text('AllRatesToday (Ücretsiz)'),
+                  child: Text(l.allRatesTodayFree),
                 ),
               ],
               onChanged: (int? val) {
@@ -727,10 +788,10 @@ class _SettingsTabState extends State<SettingsTab> {
               TextField(
                 controller: _fixerKeyCtrl,
                 decoration: InputDecoration(
-                  labelText: 'Fixer / APILayer API Anahtarı',
+                  labelText: l.fixerApiKeyLabel,
                   hintText: c.fixerConfig?.hasApiKey == true
-                      ? '•••••••• (Kayıtlı anahtarı değiştirmek için yazın)'
-                      : 'API anahtarını girin',
+                      ? l.fixerApiKeySavedHint
+                      : l.enterApiKeyHint,
                 ),
               ),
             ],
@@ -745,9 +806,9 @@ class _SettingsTabState extends State<SettingsTab> {
                           provider: _fixerProvider,
                           apiKey: _fixerKeyCtrl.text,
                         );
-                        _showSnack('Döviz sağlayıcısı kaydedildi');
+                        _showSnack(l.providerSaved);
                       },
-                child: const Text('Sağlayıcıyı Kaydet'),
+                child: Text(l.saveProvider),
               ),
             ),
             const Divider(height: 22),
@@ -757,21 +818,23 @@ class _SettingsTabState extends State<SettingsTab> {
                   flex: 2,
                   child: TextField(
                     controller: _curNameCtrl,
-                    decoration: const InputDecoration(labelText: 'Para Birimi'),
+                    decoration: InputDecoration(labelText: l.currencyNameLabel),
                   ),
                 ),
                 const SizedBox(width: 6),
                 Expanded(
                   child: TextField(
                     controller: _curCodeCtrl,
-                    decoration: const InputDecoration(labelText: 'Kod'),
+                    decoration: InputDecoration(labelText: l.currencyCodeLabel),
                   ),
                 ),
                 const SizedBox(width: 6),
                 Expanded(
                   child: TextField(
                     controller: _curSymbolCtrl,
-                    decoration: const InputDecoration(labelText: 'Sembol'),
+                    decoration: InputDecoration(
+                      labelText: l.currencySymbolLabel,
+                    ),
                   ),
                 ),
               ],
@@ -785,7 +848,7 @@ class _SettingsTabState extends State<SettingsTab> {
                     keyboardType: const TextInputType.numberWithOptions(
                       decimal: true,
                     ),
-                    decoration: const InputDecoration(labelText: 'Kur'),
+                    decoration: InputDecoration(labelText: l.currencyRateLabel),
                   ),
                 ),
                 const SizedBox(width: 8),
@@ -816,7 +879,7 @@ class _SettingsTabState extends State<SettingsTab> {
                           );
                         },
                   icon: const Icon(Icons.add, size: 17),
-                  label: const Text('Birim Ekle'),
+                  label: Text(l.addCurrencyButton),
                 ),
               ],
             ),
@@ -846,7 +909,7 @@ class _SettingsTabState extends State<SettingsTab> {
         ),
         const SizedBox(height: 14),
         _SettingsSectionCard(
-          title: 'Kategoriler (${c.categories.length})',
+          title: l.categoriesTitle(c.categories.length),
           icon: Icons.category_outlined,
           children: <Widget>[
             Row(
@@ -854,9 +917,9 @@ class _SettingsTabState extends State<SettingsTab> {
                 Expanded(
                   child: TextField(
                     controller: _categoryCtrl,
-                    decoration: const InputDecoration(
-                      labelText: 'Yeni Kategori',
-                      hintText: 'Örn. Bulut',
+                    decoration: InputDecoration(
+                      labelText: l.newCategoryLabel,
+                      hintText: l.newCategoryHint,
                     ),
                   ),
                 ),
@@ -895,7 +958,7 @@ class _SettingsTabState extends State<SettingsTab> {
         ),
         const SizedBox(height: 14),
         _SettingsSectionCard(
-          title: 'Hane Üyeleri (${c.household.length})',
+          title: l.householdTitle(c.household.length),
           icon: Icons.group_outlined,
           children: <Widget>[
             Row(
@@ -903,9 +966,9 @@ class _SettingsTabState extends State<SettingsTab> {
                 Expanded(
                   child: TextField(
                     controller: _memberNameCtrl,
-                    decoration: const InputDecoration(
-                      labelText: 'Üye Adı',
-                      hintText: 'Ad Soyad',
+                    decoration: InputDecoration(
+                      labelText: l.memberNameLabel,
+                      hintText: l.memberNameHint,
                     ),
                   ),
                 ),
@@ -913,8 +976,8 @@ class _SettingsTabState extends State<SettingsTab> {
                 Expanded(
                   child: TextField(
                     controller: _memberEmailCtrl,
-                    decoration: const InputDecoration(
-                      labelText: 'E-posta (Opsiyonel)',
+                    decoration: InputDecoration(
+                      labelText: l.emailOptionalLabel,
                     ),
                   ),
                 ),
@@ -956,49 +1019,53 @@ class _SettingsTabState extends State<SettingsTab> {
         ),
         const SizedBox(height: 14),
         _SettingsSectionCard(
-          title: 'Bildirimler ve Web Ayarları',
+          title: l.notificationsWebTitle,
           icon: Icons.notifications_active_outlined,
           children: <Widget>[
             if (c.notificationSummary != null) ...<Widget>[
               Text(
-                'Hatırlatma: Ödemeden ${c.notificationSummary!.days} gün önce',
+                l.notificationReminderSummary(c.notificationSummary!.days),
                 style: TextStyle(color: w.text, fontSize: 13),
               ),
               const SizedBox(height: 6),
               Text(
                 c.notificationSummary!.enabledChannels.isEmpty
-                    ? 'Aktif bildirim kanalı yok'
-                    : 'Aktif Kanallar: ${c.notificationSummary!.enabledChannels.join(', ')}',
+                    ? l.noActiveNotificationChannels
+                    : l.activeNotificationChannels(
+                        c.notificationSummary!.enabledChannels
+                            .map(l.notificationChannelName)
+                            .join(', '),
+                      ),
                 style: TextStyle(color: w.textMuted, fontSize: 12),
               ),
             ] else
               Text(
-                'Sunucu bildirim kanalları (Discord, Telegram, E-posta, ntfy, Pushover, Webhook), AI Önerileri ve SerpAPI ayarları için Web panelini kullanabilirsin.',
+                l.webSettingsFallbackNote,
                 style: TextStyle(color: w.textMuted, fontSize: 12),
               ),
             const SizedBox(height: 10),
             OutlinedButton.icon(
               onPressed: () => unawaited(_openWebSettings()),
               icon: const Icon(Icons.open_in_new, size: 17),
-              label: const Text('Wallos Web Ayarlarını Aç'),
+              label: Text(l.openWebSettings),
             ),
           ],
         ),
         if (c.adminSettings != null) ...<Widget>[
           const SizedBox(height: 14),
           _SettingsSectionCard(
-            title: 'Yönetici (Admin) Ayarları',
+            title: l.adminSettingsTitle,
             icon: Icons.admin_panel_settings_outlined,
             children: <Widget>[
               _SettingSwitch(
-                label: 'Yeni Kullanıcı Kayıtlarına İzin Ver',
+                label: l.allowNewRegistrations,
                 value: c.adminSettings!.registrationsOpen,
                 onChanged: (bool v) => unawaited(
                   c.updateAdminSetting('registrations_open', v ? '1' : '0'),
                 ),
               ),
               _SettingSwitch(
-                label: 'E-posta Doğrulaması Zorunlu',
+                label: l.requireEmailVerification,
                 value: c.adminSettings!.requireEmailVerification,
                 onChanged: (bool v) => unawaited(
                   c.updateAdminSetting(
@@ -1008,14 +1075,14 @@ class _SettingsTabState extends State<SettingsTab> {
                 ),
               ),
               _SettingSwitch(
-                label: 'Sürüm Güncelleme Bildirimleri',
+                label: l.versionUpdateNotifications,
                 value: c.adminSettings!.updateNotification,
                 onChanged: (bool v) => unawaited(
                   c.updateAdminSetting('update_notification', v ? '1' : '0'),
                 ),
               ),
               _SettingSwitch(
-                label: 'Şifreli Girişi Devre Dışı Bırak',
+                label: l.disablePasswordLogin,
                 value: c.adminSettings!.loginDisabled,
                 onChanged: (bool v) => unawaited(
                   c.updateAdminSetting('login_disabled', v ? '1' : '0'),
@@ -1028,9 +1095,7 @@ class _SettingsTabState extends State<SettingsTab> {
                     child: TextField(
                       controller: _maxUsersCtrl,
                       keyboardType: TextInputType.number,
-                      decoration: const InputDecoration(
-                        labelText: 'Maksimum Kullanıcı Sayısı',
-                      ),
+                      decoration: InputDecoration(labelText: l.maxUsersLabel),
                     ),
                   ),
                   const SizedBox(width: 8),
@@ -1044,9 +1109,9 @@ class _SettingsTabState extends State<SettingsTab> {
                               'max_users',
                               maxU.toString(),
                             );
-                            _showSnack('Yönetici ayarı kaydedildi');
+                            _showSnack(l.adminSettingSaved);
                           },
-                    child: const Text('Kaydet'),
+                    child: Text(l.saveButton),
                   ),
                 ],
               ),
@@ -1055,24 +1120,24 @@ class _SettingsTabState extends State<SettingsTab> {
         ],
         const SizedBox(height: 14),
         _SettingsSectionCard(
-          title: 'Sunucu Bağlantısı',
+          title: l.serverConnectionTitle,
           icon: Icons.cloud_done_outlined,
           children: <Widget>[
             Text(
-              'Sunucu: ${c.serverConfig?.baseUrl ?? '-'}',
+              l.serverLabel(c.serverConfig?.baseUrl ?? '-'),
               style: TextStyle(color: w.text, fontSize: 13),
             ),
             if (c.serverVersion.isNotEmpty) ...<Widget>[
               const SizedBox(height: 4),
               Text(
-                'Wallos Sürümü: ${c.serverVersion}',
+                l.wallosVersionLabel(c.serverVersion),
                 style: TextStyle(color: w.textMuted, fontSize: 12),
               ),
             ],
             if (c.user != null && c.user!.email.isNotEmpty) ...<Widget>[
               const SizedBox(height: 4),
               Text(
-                'Hesap: ${c.user!.username} (${c.user!.email})',
+                l.accountLabel(c.user!.username, c.user!.email),
                 style: TextStyle(color: w.textMuted, fontSize: 12),
               ),
             ],
@@ -1085,7 +1150,7 @@ class _SettingsTabState extends State<SettingsTab> {
                         ? null
                         : () => unawaited(c.refreshAll()),
                     icon: const Icon(Icons.refresh, size: 18),
-                    label: const Text('Yenile'),
+                    label: Text(l.refresh),
                   ),
                 ),
                 const SizedBox(width: 10),
@@ -1097,7 +1162,7 @@ class _SettingsTabState extends State<SettingsTab> {
                     ),
                     onPressed: () => unawaited(c.disconnect()),
                     icon: const Icon(Icons.logout, size: 18),
-                    label: const Text('Bağlantıyı Kes'),
+                    label: Text(l.disconnectButton),
                   ),
                 ),
               ],

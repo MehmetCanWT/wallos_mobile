@@ -147,7 +147,8 @@ void main() {
         final subs = await client.getSubscriptions();
         expect(subs.length, 1);
         expect(subs.first.name, 'Acme Cloud');
-        expect(subs.first.billingCycleLabel(), 'Aylık');
+        expect(subs.first.billingCycleLabel(), 'Monthly');
+        expect(subs.first.billingCycleLabel(lang: 'tr'), 'Aylık');
 
         final addedId = await client.addSubscription(
           const WallosSubscriptionDraft(
@@ -276,7 +277,7 @@ void main() {
         final notif = await client.getNotificationSettings();
         expect(notif, isNotNull);
         expect(notif!.days, 3);
-        expect(notif.enabledChannels, <String>['E-posta', 'Telegram']);
+        expect(notif.enabledChannels, <String>['Email', 'Telegram']);
 
         final admin = await client.getAdminSettings();
         expect(admin, isNotNull);

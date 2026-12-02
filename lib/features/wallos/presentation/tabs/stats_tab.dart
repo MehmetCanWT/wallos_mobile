@@ -1,5 +1,6 @@
 import 'package:fl_chart/fl_chart.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:wallos_mobile/core/l10n/app_strings.dart';
 import 'package:wallos_mobile/core/theme/wallos_theme.dart';
 import 'package:wallos_mobile/core/utils/format_utils.dart';
 import 'package:wallos_mobile/features/wallos/data/wallos_controller.dart';
@@ -24,7 +25,9 @@ class StatsTab extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final w = context.wallos;
+    final l = context.l10n;
     final c = controller;
+    final lang = c.languageCode;
     final mainCur = c.mainCurrency;
     final active = c.activeSubscriptions;
     final inactive = c.inactiveSubscriptions;
@@ -64,17 +67,17 @@ class StatsTab extends StatelessWidget {
 
       final catLabel = sub.categoryName.trim().isNotEmpty
           ? sub.categoryName.trim()
-          : 'Diğer';
+          : l.otherLabel;
       categoryTotals[catLabel] = (categoryTotals[catLabel] ?? 0) + monthlyEq;
 
       final payerLabel = sub.payerUserName.trim().isNotEmpty
           ? sub.payerUserName.trim()
-          : 'Belirtilmemiş';
+          : l.unspecifiedLabel;
       memberTotals[payerLabel] = (memberTotals[payerLabel] ?? 0) + monthlyEq;
 
       final pmLabel = sub.paymentMethodName.trim().isNotEmpty
           ? sub.paymentMethodName.trim()
-          : 'Diğer';
+          : l.otherLabel;
       methodTotals[pmLabel] = (methodTotals[pmLabel] ?? 0) + monthlyEq;
     }
 
@@ -102,7 +105,7 @@ class StatsTab extends StatelessWidget {
         padding: const EdgeInsets.fromLTRB(16, 16, 16, 88),
         children: <Widget>[
           Text(
-            'Genel İstatistikler',
+            l.generalStatsTitle,
             style: TextStyle(
               color: w.text,
               fontSize: 22,
@@ -118,40 +121,49 @@ class StatsTab extends StatelessWidget {
             crossAxisSpacing: 10,
             childAspectRatio: 1.55,
             children: <Widget>[
-              _KpiCard(label: 'Aktif Abonelik', value: '${active.length}'),
+              _KpiCard(label: l.activeSubscriptions, value: '${active.length}'),
               _KpiCard(
-                label: 'Aylık Maliyet',
-                value: formatCurrencyAmount(totalMonthly, mainCur),
+                label: l.monthlyCostLabel,
+                value: formatCurrencyAmount(totalMonthly, mainCur, lang: lang),
               ),
               _KpiCard(
-                label: 'Yıllık Maliyet',
-                value: formatCurrencyAmount(totalYearly, mainCur),
+                label: l.yearlyCostLabel,
+                value: formatCurrencyAmount(totalYearly, mainCur, lang: lang),
               ),
               _KpiCard(
-                label: 'Günlük Maliyet',
-                value: formatCurrencyAmount(costPerDay, mainCur),
+                label: l.dailyCostLabel,
+                value: formatCurrencyAmount(costPerDay, mainCur, lang: lang),
               ),
               _KpiCard(
-                label: 'Ortalama Maliyet',
-                value: formatCurrencyAmount(avgCost, mainCur),
+                label: l.averageCostLabel,
+                value: formatCurrencyAmount(avgCost, mainCur, lang: lang),
               ),
-              _KpiCard(label: 'Manuel Yenileme', value: '$manualCount'),
+              _KpiCard(label: l.manualRenewalsLabel, value: '$manualCount'),
               if (mostExpensive != null)
                 _KpiCard(
-                  label: 'En Pahalı (${mostExpensive.name})',
-                  value: formatCurrencyAmount(mostExpValue, mainCur),
+                  label: l.mostExpensiveLabel(mostExpensive.name),
+                  value: formatCurrencyAmount(
+                    mostExpValue,
+                    mainCur,
+                    lang: lang,
+                  ),
                 ),
               if (cheapest != null)
                 _KpiCard(
-                  label: 'En Ucuz (${cheapest.name})',
-                  value: formatCurrencyAmount(cheapestValue, mainCur),
+                  label: l.cheapestLabel(cheapest.name),
+                  value: formatCurrencyAmount(
+                    cheapestValue,
+                    mainCur,
+                    lang: lang,
+                  ),
                 ),
             ],
           ),
           const SizedBox(height: 18),
           if (sortedCats.isNotEmpty && totalMonthly > 0) ...<Widget>[
             _BreakdownCard(
-              title: 'Kategori Dağılımı',
+              title: l.categoryBreakdown,
+              lang: lang,
               headerWidget: SizedBox(
                 height: 170,
                 child: PieChart(
@@ -188,7 +200,8 @@ class StatsTab extends StatelessWidget {
           ],
           if (sortedMethods.isNotEmpty && totalMonthly > 0) ...<Widget>[
             _BreakdownCard(
-              title: 'Ödeme Yöntemine Göre Dağılım',
+              title: l.paymentMethodBreakdown,
+              lang: lang,
               entries: sortedMethods,
               total: totalMonthly,
               currency: mainCur,
@@ -198,7 +211,8 @@ class StatsTab extends StatelessWidget {
           ],
           if (sortedMembers.isNotEmpty && totalMonthly > 0) ...<Widget>[
             _BreakdownCard(
-              title: 'Hane Üyesine Göre Dağılım',
+              title: l.householdBreakdown,
+              lang: lang,
               entries: sortedMembers,
               total: totalMonthly,
               currency: mainCur,
@@ -214,7 +228,7 @@ class StatsTab extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: <Widget>[
                     Text(
-                      'Tasarrufların (${inactive.length} Pasif)',
+                      l.savingsSummaryTitle(inactive.length),
                       style: TextStyle(
                         color: w.text,
                         fontWeight: FontWeight.w800,
@@ -223,7 +237,18 @@ class StatsTab extends StatelessWidget {
                     ),
                     const SizedBox(height: 8),
                     Text(
-                      'Aylık: ${formatCurrencyAmount(savingsMonthly, mainCur)} • Yıllık: ${formatCurrencyAmount(savingsMonthly * 12, mainCur)}',
+                      l.savingsMonthlyYearly(
+                        formatCurrencyAmount(
+                          savingsMonthly,
+                          mainCur,
+                          lang: lang,
+                        ),
+                        formatCurrencyAmount(
+                          savingsMonthly * 12,
+                          mainCur,
+                          lang: lang,
+                        ),
+                      ),
                       style: TextStyle(
                         color: w.success,
                         fontWeight: FontWeight.w700,
@@ -289,6 +314,7 @@ class _KpiCard extends StatelessWidget {
 class _BreakdownCard extends StatelessWidget {
   const _BreakdownCard({
     required this.title,
+    required this.lang,
     required this.entries,
     required this.total,
     required this.currency,
@@ -297,6 +323,7 @@ class _BreakdownCard extends StatelessWidget {
   });
 
   final String title;
+  final String lang;
   final List<MapEntry<String, double>> entries;
   final double total;
   final WallosCurrency? currency;
@@ -365,7 +392,7 @@ class _BreakdownCard extends StatelessWidget {
                             fit: BoxFit.scaleDown,
                             alignment: Alignment.centerRight,
                             child: Text(
-                              '${formatCurrencyAmount(entry.value, currency)} (${(ratio * 100).toStringAsFixed(0)}%)',
+                              '${formatCurrencyAmount(entry.value, currency, lang: lang)} (${(ratio * 100).toStringAsFixed(0)}%)',
                               maxLines: 1,
                               style: TextStyle(
                                 color: w.textMuted,

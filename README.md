@@ -5,6 +5,7 @@ Native Flutter Android client for self-hosted [Wallos](https://github.com/ellite
 ## Features
 
 - Connect to any self-hosted Wallos instance via Server URL + API Key (stored securely with `FlutterSecureStorage`).
+- English (default) and Turkish (`EN / TR`) UI language support, persisted locally and switchable on both the connect screen and Settings.
 - Light, Dark, and System theme modes plus Wallos accent color themes (`blue`, `green`, `purple`, `red`, `yellow`, `custom`).
 - 5 Wallos tabs: Dashboard, Subscriptions (filter/sort/add/edit/clone/mark paid), Calendar, Statistics (`fl_chart`), and Settings.
 - Wallos Logo & Icon Search (`selfh.st`, `homarr-labs/dashboard-icons`, and domain favicon lookup).

@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
+import 'package:wallos_mobile/core/l10n/app_strings.dart';
 import 'package:wallos_mobile/core/theme/wallos_theme.dart';
 import 'package:wallos_mobile/core/widgets/wallos_logo.dart';
 import 'package:wallos_mobile/features/wallos/data/wallos_controller.dart';
@@ -38,6 +39,7 @@ class _WallosShellState extends State<WallosShell> {
   @override
   Widget build(BuildContext context) {
     final w = context.wallos;
+    final l = context.l10n;
     final c = widget.controller;
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
@@ -61,14 +63,14 @@ class _WallosShellState extends State<WallosShell> {
         ),
         actions: <Widget>[
           IconButton(
-            tooltip: isDark ? 'Açık Mod' : 'Koyu Mod',
+            tooltip: isDark ? l.lightMode : l.darkMode,
             onPressed: () => unawaited(c.toggleLightDark()),
             icon: Icon(
               isDark ? Icons.light_mode_outlined : Icons.dark_mode_outlined,
             ),
           ),
           IconButton(
-            tooltip: 'Yenile',
+            tooltip: l.refresh,
             onPressed: c.isRefreshing ? null : () => unawaited(c.refreshAll()),
             icon: c.isRefreshing
                 ? const SizedBox(
@@ -136,7 +138,7 @@ class _WallosShellState extends State<WallosShell> {
       ),
       floatingActionButton: (_index == 0 || _index == 1)
           ? FloatingActionButton(
-              tooltip: 'Abonelik Ekle',
+              tooltip: l.addSubscription,
               backgroundColor: w.main,
               foregroundColor: w.textInverted,
               onPressed: _openAddSheet,
@@ -150,31 +152,31 @@ class _WallosShellState extends State<WallosShell> {
         child: NavigationBar(
           selectedIndex: _index,
           onDestinationSelected: (int next) => setState(() => _index = next),
-          destinations: const <NavigationDestination>[
+          destinations: <NavigationDestination>[
             NavigationDestination(
-              icon: Icon(Icons.home_outlined),
-              selectedIcon: Icon(Icons.home),
-              label: 'Panel',
+              icon: const Icon(Icons.home_outlined),
+              selectedIcon: const Icon(Icons.home),
+              label: l.navDashboard,
             ),
             NavigationDestination(
-              icon: Icon(Icons.subscriptions_outlined),
-              selectedIcon: Icon(Icons.subscriptions),
-              label: 'Abonelikler',
+              icon: const Icon(Icons.subscriptions_outlined),
+              selectedIcon: const Icon(Icons.subscriptions),
+              label: l.navSubscriptions,
             ),
             NavigationDestination(
-              icon: Icon(Icons.calendar_month_outlined),
-              selectedIcon: Icon(Icons.calendar_month),
-              label: 'Takvim',
+              icon: const Icon(Icons.calendar_month_outlined),
+              selectedIcon: const Icon(Icons.calendar_month),
+              label: l.navCalendar,
             ),
             NavigationDestination(
-              icon: Icon(Icons.bar_chart_outlined),
-              selectedIcon: Icon(Icons.bar_chart),
-              label: 'İstatistik',
+              icon: const Icon(Icons.bar_chart_outlined),
+              selectedIcon: const Icon(Icons.bar_chart),
+              label: l.navStats,
             ),
             NavigationDestination(
-              icon: Icon(Icons.settings_outlined),
-              selectedIcon: Icon(Icons.settings),
-              label: 'Ayarlar',
+              icon: const Icon(Icons.settings_outlined),
+              selectedIcon: const Icon(Icons.settings),
+              label: l.navSettings,
             ),
           ],
         ),

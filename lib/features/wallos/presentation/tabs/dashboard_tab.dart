@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
+import 'package:wallos_mobile/core/l10n/app_strings.dart';
 import 'package:wallos_mobile/core/theme/wallos_theme.dart';
 import 'package:wallos_mobile/core/utils/format_utils.dart';
 import 'package:wallos_mobile/features/wallos/data/wallos_controller.dart';
@@ -34,7 +35,9 @@ class DashboardTab extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final w = context.wallos;
+    final l = context.l10n;
     final c = controller;
+    final lang = c.languageCode;
     final mainCur = c.mainCurrency;
     final monthly = c.currentMonthlyCost?.monthlyCost ?? c.totalMonthlySpend;
     final yearly = monthly * 12;
@@ -64,7 +67,7 @@ class DashboardTab extends StatelessWidget {
         padding: const EdgeInsets.fromLTRB(16, 16, 16, 88),
         children: <Widget>[
           Text(
-            'Merhaba, $username',
+            l.greeting(username),
             style: TextStyle(
               color: w.text,
               fontSize: 24,
@@ -74,7 +77,7 @@ class DashboardTab extends StatelessWidget {
           const SizedBox(height: 16),
           if (overdue.isNotEmpty) ...<Widget>[
             _SectionHeading(
-              title: 'Geciken Yenilemeler',
+              title: l.overdueRenewals,
               trailing: Text(
                 '${overdue.length}',
                 style: TextStyle(
@@ -99,10 +102,10 @@ class DashboardTab extends StatelessWidget {
             const SizedBox(height: 14),
           ],
           _SectionHeading(
-            title: 'Yaklaşan Ödemeler',
+            title: l.upcomingPayments,
             trailing: TextButton(
               onPressed: onOpenSubscriptions,
-              child: const Text('Tümünü Gör'),
+              child: Text(l.viewAll),
             ),
           ),
           const SizedBox(height: 8),
@@ -111,7 +114,7 @@ class DashboardTab extends StatelessWidget {
               child: Padding(
                 padding: const EdgeInsets.all(16),
                 child: Text(
-                  'Yaklaşan ödeme bulunamadı.',
+                  l.noUpcomingPayments,
                   style: TextStyle(color: w.textMuted, fontSize: 14),
                 ),
               ),
@@ -131,8 +134,8 @@ class DashboardTab extends StatelessWidget {
             const SizedBox(height: 16),
             _SectionHeading(
               title: periodBudget?.useCustomPeriod == true
-                  ? 'Dönem Bütçesi'
-                  : 'Aylık Bütçe',
+                  ? l.periodBudget
+                  : l.monthlyBudget,
             ),
             const SizedBox(height: 8),
             Card(
@@ -147,7 +150,7 @@ class DashboardTab extends StatelessWidget {
                           child: Text(
                             periodBudget?.periodLabel.isNotEmpty == true
                                 ? periodBudget!.periodLabel
-                                : 'Kullanılan Bütçe',
+                                : l.usedBudget,
                             style: TextStyle(
                               color: w.textMuted,
                               fontSize: 13,
@@ -160,7 +163,7 @@ class DashboardTab extends StatelessWidget {
                             fit: BoxFit.scaleDown,
                             alignment: Alignment.centerRight,
                             child: Text(
-                              '${formatCurrencyAmount(budgetUsed, mainCur)} / ${formatCurrencyAmount(budgetTarget, mainCur)}',
+                              '${formatCurrencyAmount(budgetUsed, mainCur, lang: lang)} / ${formatCurrencyAmount(budgetTarget, mainCur, lang: lang)}',
                               maxLines: 1,
                               style: TextStyle(
                                 color: overBudget ? w.error : w.text,
@@ -187,8 +190,20 @@ class DashboardTab extends StatelessWidget {
                     const SizedBox(height: 8),
                     Text(
                       overBudget
-                          ? 'Bütçe ${formatCurrencyAmount(budgetUsed - budgetTarget, mainCur)} aşıldı'
-                          : 'Kalan bütçe: ${formatCurrencyAmount(budgetTarget - budgetUsed, mainCur)}',
+                          ? l.budgetExceeded(
+                              formatCurrencyAmount(
+                                budgetUsed - budgetTarget,
+                                mainCur,
+                                lang: lang,
+                              ),
+                            )
+                          : l.budgetRemaining(
+                              formatCurrencyAmount(
+                                budgetTarget - budgetUsed,
+                                mainCur,
+                                lang: lang,
+                              ),
+                            ),
                       style: TextStyle(
                         color: overBudget ? w.error : w.success,
                         fontSize: 12,
@@ -201,7 +216,7 @@ class DashboardTab extends StatelessWidget {
             ),
           ],
           const SizedBox(height: 16),
-          const _SectionHeading(title: 'Aboneliklerin'),
+          _SectionHeading(title: l.yourSubscriptions),
           const SizedBox(height: 8),
           GridView.count(
             crossAxisCount: 2,
@@ -212,26 +227,26 @@ class DashboardTab extends StatelessWidget {
             childAspectRatio: 1.55,
             children: <Widget>[
               _StatTile(
-                label: 'Aktif Abonelik',
+                label: l.activeSubscriptions,
                 value: '${c.activeSubscriptions.length}',
               ),
               _StatTile(
-                label: 'Aylık Toplam',
-                value: formatCurrencyAmount(monthly, mainCur),
+                label: l.monthlyTotal,
+                value: formatCurrencyAmount(monthly, mainCur, lang: lang),
               ),
               _StatTile(
-                label: 'Yıllık Toplam',
-                value: formatCurrencyAmount(yearly, mainCur),
+                label: l.yearlyTotal,
+                value: formatCurrencyAmount(yearly, mainCur, lang: lang),
               ),
               _StatTile(
-                label: 'Pasif Abonelik',
+                label: l.inactiveSubscriptions,
                 value: '${c.inactiveSubscriptions.length}',
               ),
             ],
           ),
           if (c.inactiveSubscriptions.isNotEmpty) ...<Widget>[
             const SizedBox(height: 16),
-            const _SectionHeading(title: 'Tasarrufların'),
+            _SectionHeading(title: l.yourSavings),
             const SizedBox(height: 8),
             Card(
               child: Padding(
@@ -253,7 +268,13 @@ class DashboardTab extends StatelessWidget {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: <Widget>[
                           Text(
-                            '${formatCurrencyAmount(savings, mainCur)} / ay',
+                            l.perMonthAmount(
+                              formatCurrencyAmount(
+                                savings,
+                                mainCur,
+                                lang: lang,
+                              ),
+                            ),
                             style: TextStyle(
                               color: w.text,
                               fontWeight: FontWeight.w800,
@@ -261,7 +282,13 @@ class DashboardTab extends StatelessWidget {
                             ),
                           ),
                           Text(
-                            'Yıllık ${formatCurrencyAmount(savings * 12, mainCur)} tasarruf',
+                            l.yearlySavings(
+                              formatCurrencyAmount(
+                                savings * 12,
+                                mainCur,
+                                lang: lang,
+                              ),
+                            ),
                             style: TextStyle(color: w.textMuted, fontSize: 12),
                           ),
                         ],
@@ -419,7 +446,10 @@ class _CompactDashRow extends StatelessWidget {
                       ),
                     ),
                     Text(
-                      formatWallosDate(subscription.nextPayment),
+                      formatWallosDate(
+                        subscription.nextPayment,
+                        lang: controller.languageCode,
+                      ),
                       style: TextStyle(color: w.textMuted, fontSize: 12),
                     ),
                   ],
@@ -432,7 +462,11 @@ class _CompactDashRow extends StatelessWidget {
                   fit: BoxFit.scaleDown,
                   alignment: Alignment.centerRight,
                   child: Text(
-                    formatCurrencyAmount(converted, displayCur),
+                    formatCurrencyAmount(
+                      converted,
+                      displayCur,
+                      lang: controller.languageCode,
+                    ),
                     style: TextStyle(
                       color: w.text,
                       fontWeight: FontWeight.w800,

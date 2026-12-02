@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
+import 'package:wallos_mobile/core/l10n/app_strings.dart';
 import 'package:wallos_mobile/core/theme/wallos_theme.dart';
 import 'package:wallos_mobile/features/wallos/data/wallos_controller.dart';
 import 'package:wallos_mobile/features/wallos/domain/models.dart';
@@ -47,6 +48,7 @@ class _SubscriptionsTabState extends State<SubscriptionsTab> {
         showDragHandle: true,
         builder: (BuildContext sheetContext) {
           final w = sheetContext.wallos;
+          final l = sheetContext.l10n;
           return StatefulBuilder(
             builder: (BuildContext ctx, StateSetter setSheetState) {
               return SafeArea(
@@ -58,7 +60,7 @@ class _SubscriptionsTabState extends State<SubscriptionsTab> {
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: <Widget>[
                         Text(
-                          'Abonelikleri Filtrele',
+                          l.filterSubscriptions,
                           style: TextStyle(
                             color: w.text,
                             fontSize: 18,
@@ -69,19 +71,19 @@ class _SubscriptionsTabState extends State<SubscriptionsTab> {
                         DropdownButtonFormField<int?>(
                           isExpanded: true,
                           initialValue: tempState,
-                          decoration: const InputDecoration(labelText: 'Durum'),
-                          items: const <DropdownMenuItem<int?>>[
+                          decoration: InputDecoration(labelText: l.stateLabel),
+                          items: <DropdownMenuItem<int?>>[
                             DropdownMenuItem<int?>(
                               value: null,
-                              child: Text('Tümü'),
+                              child: Text(l.all),
                             ),
                             DropdownMenuItem<int?>(
                               value: 0,
-                              child: Text('Sadece Aktifler'),
+                              child: Text(l.activeOnly),
                             ),
                             DropdownMenuItem<int?>(
                               value: 1,
-                              child: Text('Sadece Pasifler'),
+                              child: Text(l.inactiveOnly),
                             ),
                           ],
                           onChanged: (int? v) =>
@@ -92,13 +94,13 @@ class _SubscriptionsTabState extends State<SubscriptionsTab> {
                           DropdownButtonFormField<int?>(
                             isExpanded: true,
                             initialValue: tempCategory,
-                            decoration: const InputDecoration(
-                              labelText: 'Kategori',
+                            decoration: InputDecoration(
+                              labelText: l.categoryLabel,
                             ),
                             items: <DropdownMenuItem<int?>>[
-                              const DropdownMenuItem<int?>(
+                              DropdownMenuItem<int?>(
                                 value: null,
-                                child: Text('Tüm Kategoriler'),
+                                child: Text(l.allCategories),
                               ),
                               ...c.categories.map(
                                 (WallosCategory cat) => DropdownMenuItem<int?>(
@@ -116,13 +118,13 @@ class _SubscriptionsTabState extends State<SubscriptionsTab> {
                           DropdownButtonFormField<int?>(
                             isExpanded: true,
                             initialValue: tempPayment,
-                            decoration: const InputDecoration(
-                              labelText: 'Ödeme Yöntemi',
+                            decoration: InputDecoration(
+                              labelText: l.paymentMethodLabel,
                             ),
                             items: <DropdownMenuItem<int?>>[
-                              const DropdownMenuItem<int?>(
+                              DropdownMenuItem<int?>(
                                 value: null,
-                                child: Text('Tüm Yöntemler'),
+                                child: Text(l.allPaymentMethods),
                               ),
                               ...c.paymentMethods.map(
                                 (WallosPaymentMethod pm) =>
@@ -141,13 +143,13 @@ class _SubscriptionsTabState extends State<SubscriptionsTab> {
                           DropdownButtonFormField<int?>(
                             isExpanded: true,
                             initialValue: tempMember,
-                            decoration: const InputDecoration(
-                              labelText: 'Ödeyen Kişi',
+                            decoration: InputDecoration(
+                              labelText: l.payerLabel,
                             ),
                             items: <DropdownMenuItem<int?>>[
-                              const DropdownMenuItem<int?>(
+                              DropdownMenuItem<int?>(
                                 value: null,
-                                child: Text('Tüm Üyeler'),
+                                child: Text(l.allMembers),
                               ),
                               ...c.household.map(
                                 (WallosHouseholdMember m) =>
@@ -171,7 +173,7 @@ class _SubscriptionsTabState extends State<SubscriptionsTab> {
                                   _searchCtrl.clear();
                                   Navigator.of(ctx).pop();
                                 },
-                                child: const Text('Temizle'),
+                                child: Text(l.clearButton),
                               ),
                             ),
                             const SizedBox(width: 10),
@@ -186,7 +188,7 @@ class _SubscriptionsTabState extends State<SubscriptionsTab> {
                                   );
                                   Navigator.of(ctx).pop();
                                 },
-                                child: const Text('Uygula'),
+                                child: Text(l.applyButton),
                               ),
                             ),
                           ],
@@ -204,14 +206,15 @@ class _SubscriptionsTabState extends State<SubscriptionsTab> {
   }
 
   void _openSortSheet() {
-    const sortOptions = <(String, String)>[
-      ('next_payment', 'Sonraki Ödeme Tarihi'),
-      ('name', 'İsim (A-Z)'),
-      ('price', 'Aylık Fiyat (Yüksekten Düşüğe)'),
-      ('category_id', 'Kategori'),
-      ('payment_method_id', 'Ödeme Yöntemi'),
-      ('payer_user_id', 'Ödeyen Kişi'),
-      ('inactive', 'Durum (Aktif Önce)'),
+    final l = context.l10n;
+    final sortOptions = <(String, String)>[
+      ('next_payment', l.sortNextPayment),
+      ('name', l.sortName),
+      ('price', l.sortPrice),
+      ('category_id', l.categoryLabel),
+      ('payment_method_id', l.paymentMethodLabel),
+      ('payer_user_id', l.payerLabel),
+      ('inactive', l.sortInactive),
     ];
 
     unawaited(
@@ -221,6 +224,7 @@ class _SubscriptionsTabState extends State<SubscriptionsTab> {
         showDragHandle: true,
         builder: (BuildContext sheetContext) {
           final w = sheetContext.wallos;
+          final sl = sheetContext.l10n;
           return SafeArea(
             child: Padding(
               padding: const EdgeInsets.fromLTRB(16, 16, 16, 20),
@@ -229,7 +233,7 @@ class _SubscriptionsTabState extends State<SubscriptionsTab> {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: <Widget>[
                   Text(
-                    'Sıralama Ölçütü',
+                    sl.sortByTitle,
                     style: TextStyle(
                       color: w.text,
                       fontSize: 17,
@@ -262,6 +266,7 @@ class _SubscriptionsTabState extends State<SubscriptionsTab> {
   @override
   Widget build(BuildContext context) {
     final w = context.wallos;
+    final l = context.l10n;
     final c = widget.controller;
     final items = c.filteredSubscriptions;
 
@@ -281,7 +286,7 @@ class _SubscriptionsTabState extends State<SubscriptionsTab> {
                         controller: _searchCtrl,
                         onChanged: c.setSearchQuery,
                         decoration: InputDecoration(
-                          hintText: 'Abonelik ara...',
+                          hintText: l.searchSubscriptionsHint,
                           prefixIcon: const Icon(Icons.search, size: 20),
                           suffixIcon: _searchCtrl.text.isNotEmpty
                               ? IconButton(
@@ -297,7 +302,7 @@ class _SubscriptionsTabState extends State<SubscriptionsTab> {
                     ),
                     const SizedBox(width: 8),
                     IconButton.outlined(
-                      tooltip: 'Filtrele',
+                      tooltip: l.filterTooltip,
                       onPressed: _openFilterSheet,
                       style: c.hasActiveFilters
                           ? IconButton.styleFrom(
@@ -309,7 +314,7 @@ class _SubscriptionsTabState extends State<SubscriptionsTab> {
                     ),
                     const SizedBox(width: 4),
                     IconButton.outlined(
-                      tooltip: 'Sırala',
+                      tooltip: l.sortTooltip,
                       onPressed: _openSortSheet,
                       icon: const Icon(Icons.swap_vert),
                     ),
@@ -323,11 +328,11 @@ class _SubscriptionsTabState extends State<SubscriptionsTab> {
                     crossAxisAlignment: WrapCrossAlignment.center,
                     children: <Widget>[
                       Text(
-                        '${items.length} sonuç gösteriliyor',
+                        l.resultsShowing(items.length),
                         style: TextStyle(color: w.textMuted, fontSize: 12),
                       ),
                       ActionChip(
-                        label: const Text('Filtreyi Sıfırla'),
+                        label: Text(l.resetFilter),
                         onPressed: () {
                           _searchCtrl.clear();
                           c.resetFilters();
@@ -356,7 +361,7 @@ class _SubscriptionsTabState extends State<SubscriptionsTab> {
                               ),
                               const SizedBox(height: 10),
                               Text(
-                                'Gösterilecek abonelik yok',
+                                l.noSubscriptionsTitle,
                                 style: TextStyle(
                                   color: w.text,
                                   fontWeight: FontWeight.w700,
@@ -366,8 +371,8 @@ class _SubscriptionsTabState extends State<SubscriptionsTab> {
                               const SizedBox(height: 6),
                               Text(
                                 c.subscriptions.isEmpty
-                                    ? 'Sağ alttaki + butonuna basarak yeni abonelik ekleyebilirsin.'
-                                    : 'Arama veya filtre kriterlerini değiştirmeyi dene.',
+                                    ? l.noSubscriptionsEmptyHint
+                                    : l.noSubscriptionsFilterHint,
                                 textAlign: TextAlign.center,
                                 style: TextStyle(
                                   color: w.textMuted,
@@ -387,7 +392,7 @@ class _SubscriptionsTabState extends State<SubscriptionsTab> {
                                   ),
                                 ),
                                 icon: const Icon(Icons.add),
-                                label: const Text('Abonelik Ekle'),
+                                label: Text(l.addSubscription),
                               ),
                             ],
                           ),

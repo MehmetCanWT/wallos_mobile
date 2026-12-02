@@ -32,7 +32,7 @@ class WallosApiClient {
   static String normalizeBaseUrl(String raw) {
     var trimmed = raw.trim();
     if (trimmed.isEmpty) {
-      throw const WallosApiException('Sunucu adresi boş olamaz');
+      throw const WallosApiException('Server URL cannot be empty');
     }
     if (!trimmed.startsWith('http://') && !trimmed.startsWith('https://')) {
       trimmed = 'https://$trimmed';
@@ -42,31 +42,45 @@ class WallosApiClient {
     }
     final uri = Uri.tryParse(trimmed);
     if (uri == null || !uri.hasAuthority || uri.host.trim().isEmpty) {
-      throw const WallosApiException('Geçersiz sunucu adresi');
+      throw const WallosApiException('Invalid server URL');
     }
     return trimmed;
   }
 
-  static String sanitizeErrorMessage(Object error) {
-    if (error is WallosApiException) return error.toString();
+  static String sanitizeErrorMessage(Object error, {String lang = 'en'}) {
+    final isTr = lang == 'tr';
     var text = error.toString().replaceAll(
       RegExp(r'(api_?key)=([^&\s)]+)', caseSensitive: false),
       r'$1=***',
     );
     final lower = text.toLowerCase();
     if (lower.contains('connection closed before full header') ||
-        lower.contains('connection reset by peer')) {
-      return 'Sunucu bağlantıyı erken kapattı; lütfen tekrar deneyin.';
+        lower.contains('connection reset by peer') ||
+        lower.contains('closed the connection early')) {
+      return isTr
+          ? 'Sunucu bağlantıyı erken kapattı; lütfen tekrar deneyin.'
+          : 'Server closed the connection early; please try again.';
     }
     if (lower.contains('socketexception') ||
-        lower.contains('failed host lookup')) {
-      return 'Sunucuya ulaşılamadı. Adresi ve internet/VPN bağlantınızı kontrol edin.';
+        lower.contains('failed host lookup') ||
+        lower.contains('could not reach server')) {
+      return isTr
+          ? 'Sunucuya ulaşılamadı. Adresi ve internet/VPN bağlantınızı kontrol edin.'
+          : 'Could not reach server. Check the URL and your network/VPN connection.';
     }
-    if (error is TimeoutException || lower.contains('timeoutexception')) {
-      return 'Sunucu yanıt vermedi (zaman aşımı).';
+    if (error is TimeoutException ||
+        lower.contains('timeoutexception') ||
+        lower.contains('timed out')) {
+      return isTr
+          ? 'Sunucu yanıt vermedi (zaman aşımı).'
+          : 'Server did not respond (timed out).';
     }
+    if (error is WallosApiException) return text;
     if (text.startsWith('ClientException:')) {
-      text = text.replaceFirst('ClientException:', 'Bağlantı hatası:');
+      text = text.replaceFirst(
+        'ClientException:',
+        isTr ? 'Bağlantı hatası:' : 'Connection error:',
+      );
     }
     return text;
   }
@@ -101,7 +115,7 @@ class WallosApiClient {
     if (lastError != null) {
       throw WallosApiException(sanitizeErrorMessage(lastError));
     }
-    throw const WallosApiException('Sunucuya bağlanılamadı');
+    throw const WallosApiException('Could not connect to server');
   }
 
   Future<Map<String, dynamic>> _get(
@@ -149,14 +163,14 @@ class WallosApiClient {
   Map<String, dynamic> _decodeResponse(http.Response response) {
     if (response.statusCode == 404) {
       throw const WallosApiException(
-        'Endpoint bulunamadı (404)',
-        'Wallos sunucu adresini veya sürümünü kontrol edin.',
+        'Endpoint not found (404)',
+        'Check your Wallos server URL or version.',
       );
     }
     final bodyText = utf8.decode(response.bodyBytes).trim();
     if (bodyText.isEmpty) {
       throw WallosApiException(
-        'Sunucudan boş yanıt döndü (${response.statusCode})',
+        'Server returned an empty response (${response.statusCode})',
       );
     }
     dynamic decoded;
@@ -164,11 +178,11 @@ class WallosApiClient {
       decoded = jsonDecode(bodyText);
     } catch (_) {
       throw WallosApiException(
-        'Sunucu JSON yerine beklenmeyen bir yanıt döndü (${response.statusCode})',
+        'Server returned an unexpected non-JSON response (${response.statusCode})',
       );
     }
     if (decoded is! Map<String, dynamic>) {
-      throw const WallosApiException('Geçersiz JSON nesnesi');
+      throw const WallosApiException('Invalid JSON object');
     }
     if (decoded['success'] != true) {
       final title = decoded['title']?.toString().trim();
@@ -178,7 +192,7 @@ class WallosApiClient {
           ? notes.first.toString()
           : null;
       throw WallosApiException(
-        (title != null && title.isNotEmpty) ? title : 'API Hatası',
+        (title != null && title.isNotEmpty) ? title : 'API Error',
         message?.isNotEmpty == true ? message : noteMsg,
       );
     }
@@ -196,7 +210,7 @@ class WallosApiClient {
     final data = await _get('/api/users/get_user.php');
     final userRaw = data['user'];
     if (userRaw is! Map<String, dynamic>) {
-      throw const WallosApiException('Kullanıcı bilgisi alınamadı');
+      throw const WallosApiException('Could not load user profile');
     }
     return WallosUser.fromJson(userRaw);
   }

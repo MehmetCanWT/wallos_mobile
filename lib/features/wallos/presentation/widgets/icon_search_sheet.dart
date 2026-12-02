@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
+import 'package:wallos_mobile/core/l10n/app_strings.dart';
 import 'package:wallos_mobile/core/theme/wallos_theme.dart';
 import 'package:wallos_mobile/features/wallos/data/icon_search_service.dart';
 
@@ -61,6 +62,7 @@ class _IconSearchSheetState extends State<IconSearchSheet> {
   @override
   Widget build(BuildContext context) {
     final w = context.wallos;
+    final l = context.l10n;
     return SafeArea(
       child: ConstrainedBox(
         constraints: BoxConstraints(
@@ -78,7 +80,7 @@ class _IconSearchSheetState extends State<IconSearchSheet> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: <Widget>[
               Text(
-                'Wallos İkon ve Logo Bulucu',
+                l.iconFinderTitle,
                 style: TextStyle(
                   color: w.text,
                   fontSize: 18,
@@ -87,7 +89,7 @@ class _IconSearchSheetState extends State<IconSearchSheet> {
               ),
               const SizedBox(height: 4),
               Text(
-                'selfh.st, Dashboard Icons ve domain favicon kaynaklarında arar.',
+                l.iconFinderSubtitle,
                 style: TextStyle(color: w.textMuted, fontSize: 12),
               ),
               const SizedBox(height: 12),
@@ -98,16 +100,16 @@ class _IconSearchSheetState extends State<IconSearchSheet> {
                       controller: _queryCtrl,
                       textInputAction: TextInputAction.search,
                       onSubmitted: (_) => unawaited(_runSearch()),
-                      decoration: const InputDecoration(
-                        hintText: 'Örn. nextcloud veya ornek.com',
-                        prefixIcon: Icon(Icons.search, size: 20),
+                      decoration: InputDecoration(
+                        hintText: l.iconSearchHint,
+                        prefixIcon: const Icon(Icons.search, size: 20),
                       ),
                     ),
                   ),
                   const SizedBox(width: 8),
                   FilledButton(
                     onPressed: _loading ? null : _runSearch,
-                    child: const Text('Ara'),
+                    child: Text(l.searchButton),
                   ),
                 ],
               ),
@@ -117,7 +119,7 @@ class _IconSearchSheetState extends State<IconSearchSheet> {
                 runSpacing: 6,
                 children: <Widget>[
                   ChoiceChip(
-                    label: const Text('Tümü'),
+                    label: Text(l.all),
                     selected: _source == IconSearchSource.all,
                     onSelected: (_) {
                       setState(() => _source = IconSearchSource.all);
@@ -158,9 +160,7 @@ class _IconSearchSheetState extends State<IconSearchSheet> {
                 Padding(
                   padding: const EdgeInsets.symmetric(vertical: 28),
                   child: Text(
-                    _searched
-                        ? 'Eşleşen ikon bulunamadı. Farklı bir kelime veya domain (ör. site.com) dene.'
-                        : 'Aramak istediğin uygulama adını veya alan adını yaz.',
+                    _searched ? l.iconSearchNoResults : l.iconSearchEmptyPrompt,
                     textAlign: TextAlign.center,
                     style: TextStyle(color: w.textMuted, fontSize: 13),
                   ),

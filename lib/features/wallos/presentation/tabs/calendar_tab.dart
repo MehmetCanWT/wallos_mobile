@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
+import 'package:wallos_mobile/core/l10n/app_strings.dart';
 import 'package:wallos_mobile/core/theme/wallos_theme.dart';
 import 'package:wallos_mobile/core/utils/format_utils.dart';
 import 'package:wallos_mobile/features/wallos/data/wallos_controller.dart';
@@ -51,7 +52,9 @@ class _CalendarTabState extends State<CalendarTab> {
   @override
   Widget build(BuildContext context) {
     final w = context.wallos;
+    final l = context.l10n;
     final c = widget.controller;
+    final lang = c.languageCode;
     final now = DateTime.now();
     final weekStartsSunday = c.settings.weekStartsSunday;
     final daysInMonth = DateTime(_year, _month + 1, 0).day;
@@ -60,9 +63,7 @@ class _CalendarTabState extends State<CalendarTab> {
         ? (firstWeekday % 7)
         : (firstWeekday - 1);
 
-    final dayLabels = weekStartsSunday
-        ? const <String>['Paz', 'Pzt', 'Sal', 'Çar', 'Per', 'Cum', 'Cmt']
-        : const <String>['Pzt', 'Sal', 'Çar', 'Per', 'Cum', 'Cmt', 'Paz'];
+    final dayLabels = l.weekdaysShort(weekStartsSunday: weekStartsSunday);
 
     final byDay = c.paymentsForMonth(_year, _month);
     final selectedEvents = _selectedDay != null
@@ -95,7 +96,7 @@ class _CalendarTabState extends State<CalendarTab> {
             children: <Widget>[
               Expanded(
                 child: Text(
-                  formatTrMonthYear(_year, _month),
+                  formatMonthYear(_year, _month, lang: lang),
                   style: TextStyle(
                     color: w.text,
                     fontSize: 20,
@@ -111,17 +112,17 @@ class _CalendarTabState extends State<CalendarTab> {
                     vertical: 8,
                   ),
                 ),
-                child: const Text('Bugün'),
+                child: Text(l.today),
               ),
               const SizedBox(width: 6),
               IconButton.outlined(
-                tooltip: 'Önceki Ay',
+                tooltip: l.previousMonth,
                 onPressed: () => _changeMonth(-1),
                 icon: const Icon(Icons.chevron_left),
               ),
               const SizedBox(width: 4),
               IconButton.outlined(
-                tooltip: 'Sonraki Ay',
+                tooltip: l.nextMonth,
                 onPressed: () => _changeMonth(1),
                 icon: const Icon(Icons.chevron_right),
               ),
@@ -245,7 +246,10 @@ class _CalendarTabState extends State<CalendarTab> {
           if (_selectedDay != null) ...<Widget>[
             const SizedBox(height: 14),
             Text(
-              '$_selectedDay ${formatTrMonthYear(_year, _month)} Ödemeleri',
+              l.dayPaymentsHeading(
+                _selectedDay!,
+                formatMonthYear(_year, _month, lang: lang),
+              ),
               style: TextStyle(
                 color: w.text,
                 fontSize: 15,
@@ -258,7 +262,7 @@ class _CalendarTabState extends State<CalendarTab> {
                 child: Padding(
                   padding: const EdgeInsets.all(14),
                   child: Text(
-                    'Seçili günde ödeme bulunmuyor.',
+                    l.noPaymentsOnDay,
                     style: TextStyle(color: w.textMuted, fontSize: 13),
                   ),
                 ),
@@ -319,6 +323,7 @@ class _CalendarTabState extends State<CalendarTab> {
                               formatCurrencyAmount(
                                 occ.convertedAmount,
                                 mainCur,
+                                lang: lang,
                               ),
                               style: TextStyle(
                                 color: w.text,
@@ -348,7 +353,10 @@ class _CalendarTabState extends State<CalendarTab> {
                   const SizedBox(width: 10),
                   Expanded(
                     child: Text(
-                      'Bu ayki toplam tutar (${formatCurrencyAmount(monthTotal, mainCur)}) belirlenen bütçeyi (${formatCurrencyAmount(budget, mainCur)}) aşıyor.',
+                      l.calendarOverBudgetWarning(
+                        formatCurrencyAmount(monthTotal, mainCur, lang: lang),
+                        formatCurrencyAmount(budget, mainCur, lang: lang),
+                      ),
                       style: TextStyle(
                         color: w.text,
                         fontSize: 13,
@@ -362,7 +370,7 @@ class _CalendarTabState extends State<CalendarTab> {
           ],
           const SizedBox(height: 16),
           Text(
-            'Aylık İstatistikler',
+            l.monthlyStatsTitle,
             style: TextStyle(
               color: w.text,
               fontSize: 16,
@@ -374,22 +382,26 @@ class _CalendarTabState extends State<CalendarTab> {
             children: <Widget>[
               Expanded(
                 child: _MiniStatCard(
-                  label: 'Ödeme Adedi',
+                  label: l.paymentCountLabel,
                   value: '$monthPaymentCount',
                 ),
               ),
               const SizedBox(width: 8),
               Expanded(
                 child: _MiniStatCard(
-                  label: 'Bu Ay Toplam',
-                  value: formatCurrencyAmount(monthTotal, mainCur),
+                  label: l.monthTotalLabel,
+                  value: formatCurrencyAmount(monthTotal, mainCur, lang: lang),
                 ),
               ),
               const SizedBox(width: 8),
               Expanded(
                 child: _MiniStatCard(
-                  label: 'Ödenecek',
-                  value: formatCurrencyAmount(monthDueRemaining, mainCur),
+                  label: l.amountDueLabel,
+                  value: formatCurrencyAmount(
+                    monthDueRemaining,
+                    mainCur,
+                    lang: lang,
+                  ),
                 ),
               ),
             ],

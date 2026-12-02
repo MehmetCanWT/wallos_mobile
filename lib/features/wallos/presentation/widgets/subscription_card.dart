@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:wallos_mobile/core/l10n/app_strings.dart';
 import 'package:wallos_mobile/core/theme/wallos_theme.dart';
 import 'package:wallos_mobile/core/utils/format_utils.dart';
 import 'package:wallos_mobile/features/wallos/data/wallos_controller.dart';
@@ -20,6 +21,8 @@ class SubscriptionCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final w = context.wallos;
+    final l = context.l10n;
+    final lang = controller.languageCode;
     final settings = controller.settings;
     final baseUrl = controller.serverConfig?.baseUrl ?? '';
     final currenciesById = controller.currenciesById;
@@ -111,7 +114,7 @@ class SubscriptionCard extends StatelessWidget {
                                     borderRadius: BorderRadius.circular(999),
                                   ),
                                   child: Text(
-                                    'Ödendi',
+                                    l.paidBadge,
                                     style: TextStyle(
                                       color: w.success,
                                       fontSize: 10,
@@ -142,7 +145,7 @@ class SubscriptionCard extends StatelessWidget {
                                   ),
                                   const SizedBox(width: 3),
                                   Text(
-                                    subscription.billingCycleLabel(),
+                                    subscription.billingCycleLabel(lang: lang),
                                     style: TextStyle(
                                       color: w.textMuted,
                                       fontSize: 12,
@@ -152,7 +155,10 @@ class SubscriptionCard extends StatelessWidget {
                                 ],
                               ),
                               Text(
-                                formatWallosDate(subscription.nextPayment),
+                                formatWallosDate(
+                                  subscription.nextPayment,
+                                  lang: lang,
+                                ),
                                 style: TextStyle(
                                   color: w.textMuted,
                                   fontSize: 12,
@@ -176,6 +182,7 @@ class SubscriptionCard extends StatelessWidget {
                               formatCurrencyAmount(
                                 displayPrice,
                                 displayCurrency,
+                                lang: lang,
                               ),
                               maxLines: 1,
                               style: TextStyle(
@@ -193,7 +200,7 @@ class SubscriptionCard extends StatelessWidget {
                               fit: BoxFit.scaleDown,
                               alignment: Alignment.centerRight,
                               child: Text(
-                                '(${formatCurrencyAmount(subscription.price, currency)})',
+                                '(${formatCurrencyAmount(subscription.price, currency, lang: lang)})',
                                 maxLines: 1,
                                 style: TextStyle(
                                   color: w.textMuted,

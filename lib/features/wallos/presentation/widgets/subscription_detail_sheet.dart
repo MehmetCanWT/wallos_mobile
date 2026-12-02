@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
 import 'package:url_launcher/url_launcher.dart';
+import 'package:wallos_mobile/core/l10n/app_strings.dart';
 import 'package:wallos_mobile/core/theme/wallos_theme.dart';
 import 'package:wallos_mobile/core/utils/format_utils.dart';
 import 'package:wallos_mobile/features/wallos/data/wallos_controller.dart';
@@ -22,6 +23,8 @@ class SubscriptionDetailSheet extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final w = context.wallos;
+    final l = context.l10n;
+    final lang = controller.languageCode;
     final currency = controller.currenciesById[subscription.currencyId];
     final baseUrl = controller.serverConfig?.baseUrl ?? '';
     final now = DateTime.now();
@@ -61,7 +64,7 @@ class SubscriptionDetailSheet extends StatelessWidget {
                         ),
                         const SizedBox(height: 2),
                         Text(
-                          '${formatCurrencyAmount(subscription.price, currency)} • ${subscription.billingCycleLabel()}',
+                          '${formatCurrencyAmount(subscription.price, currency, lang: lang)} • ${subscription.billingCycleLabel(lang: lang)}',
                           style: TextStyle(
                             color: w.textMuted,
                             fontSize: 14,
@@ -84,47 +87,54 @@ class SubscriptionDetailSheet extends StatelessWidget {
                 child: Column(
                   children: <Widget>[
                     _DetailRow(
-                      label: 'Sonraki Ödeme',
-                      value: formatWallosDate(subscription.nextPayment),
+                      label: l.nextPaymentLabel,
+                      value: formatWallosDate(
+                        subscription.nextPayment,
+                        lang: lang,
+                      ),
                     ),
                     _DetailRow(
-                      label: 'Başlangıç Tarihi',
-                      value: formatWallosDate(subscription.startDate),
+                      label: l.startDateLabel,
+                      value: formatWallosDate(
+                        subscription.startDate,
+                        lang: lang,
+                      ),
                     ),
                     _DetailRow(
-                      label: 'Durum',
+                      label: l.stateLabel,
                       value: subscription.inactive
-                          ? 'Pasif'
+                          ? l.inactiveStatus
                           : (subscription.autoRenew
-                                ? 'Otomatik Yenileme'
-                                : 'Manuel Yenileme'),
+                                ? l.autoRenewLabel
+                                : l.manualRenewStatus),
                     ),
                     if (subscription.categoryNames.isNotEmpty ||
                         subscription.categoryName.isNotEmpty)
                       _DetailRow(
-                        label: 'Kategori',
+                        label: l.categoryLabel,
                         value: subscription.categoryNames.isNotEmpty
                             ? subscription.categoryNames.join(', ')
                             : subscription.categoryName,
                       ),
                     if (subscription.paymentMethodName.isNotEmpty)
                       _DetailRow(
-                        label: 'Ödeme Yöntemi',
+                        label: l.paymentMethodLabel,
                         value: subscription.paymentMethodName,
                       ),
                     if (subscription.payerUserNames.isNotEmpty ||
                         subscription.payerUserName.isNotEmpty)
                       _DetailRow(
-                        label: 'Ödeyen',
+                        label: l.payerShortLabel,
                         value: subscription.payerUserNames.isNotEmpty
                             ? subscription.payerUserNames.join(', ')
                             : subscription.payerUserName,
                       ),
                     if (subscription.notify)
                       _DetailRow(
-                        label: 'Bildirim',
-                        value:
-                            '${subscription.notifyDaysBefore} gün önce hatırlat',
+                        label: l.notificationLabel,
+                        value: l.remindDaysBefore(
+                          subscription.notifyDaysBefore,
+                        ),
                       ),
                   ],
                 ),
@@ -132,7 +142,7 @@ class SubscriptionDetailSheet extends StatelessWidget {
               if (subscription.notes.trim().isNotEmpty) ...<Widget>[
                 const SizedBox(height: 12),
                 Text(
-                  'Notlar',
+                  l.notesLabel,
                   style: TextStyle(
                     color: w.textMuted,
                     fontSize: 12,
@@ -165,7 +175,7 @@ class SubscriptionDetailSheet extends StatelessWidget {
                     }
                   },
                   icon: const Icon(Icons.open_in_new, size: 18),
-                  label: const Text('Bağlantıyı Aç'),
+                  label: Text(l.openLinkButton),
                 ),
                 const SizedBox(height: 8),
               ],
@@ -178,7 +188,7 @@ class SubscriptionDetailSheet extends StatelessWidget {
                           await controller.markPaid(subscription.id);
                         },
                   icon: const Icon(Icons.check_circle_outline, size: 18),
-                  label: const Text('Bu Dönemi Ödendi İşaretle'),
+                  label: Text(l.markPaidButton),
                 ),
                 const SizedBox(height: 8),
               ],
@@ -205,7 +215,7 @@ class SubscriptionDetailSheet extends StatelessWidget {
                             );
                           },
                     icon: const Icon(Icons.edit_outlined, size: 18),
-                    label: const Text('Düzenle'),
+                    label: Text(l.editButton),
                   ),
                   OutlinedButton.icon(
                     onPressed: controller.isMutating
@@ -215,7 +225,7 @@ class SubscriptionDetailSheet extends StatelessWidget {
                             await controller.cloneSubscription(subscription);
                           },
                     icon: const Icon(Icons.copy_outlined, size: 18),
-                    label: const Text('Kopyala'),
+                    label: Text(l.cloneButton),
                   ),
                   OutlinedButton.icon(
                     style: OutlinedButton.styleFrom(
@@ -231,7 +241,7 @@ class SubscriptionDetailSheet extends StatelessWidget {
                             );
                           },
                     icon: const Icon(Icons.delete_outline, size: 18),
-                    label: const Text('Sil'),
+                    label: Text(l.deleteButton),
                   ),
                 ],
               ),

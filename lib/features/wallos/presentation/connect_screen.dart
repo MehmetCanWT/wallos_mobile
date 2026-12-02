@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
+import 'package:wallos_mobile/core/l10n/app_strings.dart';
 import 'package:wallos_mobile/core/theme/wallos_theme.dart';
 import 'package:wallos_mobile/core/widgets/wallos_logo.dart';
 import 'package:wallos_mobile/features/wallos/data/wallos_controller.dart';
@@ -48,6 +49,7 @@ class _ConnectScreenState extends State<ConnectScreen> {
   @override
   Widget build(BuildContext context) {
     final w = context.wallos;
+    final l = context.l10n;
     final c = widget.controller;
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
@@ -59,12 +61,36 @@ class _ConnectScreenState extends State<ConnectScreen> {
             Positioned(
               top: 12,
               right: 16,
-              child: IconButton.outlined(
-                tooltip: isDark ? 'Açık Mod' : 'Koyu Mod',
-                onPressed: () => unawaited(c.toggleLightDark()),
-                icon: Icon(
-                  isDark ? Icons.light_mode_outlined : Icons.dark_mode_outlined,
-                ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: <Widget>[
+                  OutlinedButton(
+                    onPressed: () => unawaited(
+                      c.setLanguageCode(c.languageCode == 'tr' ? 'en' : 'tr'),
+                    ),
+                    style: OutlinedButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 8,
+                      ),
+                      minimumSize: const Size(44, 40),
+                    ),
+                    child: Text(
+                      c.languageCode.toUpperCase(),
+                      style: const TextStyle(fontWeight: FontWeight.w700),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  IconButton.outlined(
+                    tooltip: isDark ? l.lightMode : l.darkMode,
+                    onPressed: () => unawaited(c.toggleLightDark()),
+                    icon: Icon(
+                      isDark
+                          ? Icons.light_mode_outlined
+                          : Icons.dark_mode_outlined,
+                    ),
+                  ),
+                ],
               ),
             ),
             Center(
@@ -84,7 +110,7 @@ class _ConnectScreenState extends State<ConnectScreen> {
                             const Center(child: WallosLogo(height: 36)),
                             const SizedBox(height: 16),
                             Text(
-                              'Self-Hosted Wallos Bağlantısı',
+                              l.connectTitle,
                               textAlign: TextAlign.center,
                               style: TextStyle(
                                 color: w.text,
@@ -94,7 +120,7 @@ class _ConnectScreenState extends State<ConnectScreen> {
                             ),
                             const SizedBox(height: 6),
                             Text(
-                              'Sunucu adresinizi ve Wallos profilinizdeki API anahtarını girin.',
+                              l.connectSubtitle,
                               textAlign: TextAlign.center,
                               style: TextStyle(
                                 color: w.textMuted,
@@ -137,14 +163,14 @@ class _ConnectScreenState extends State<ConnectScreen> {
                               controller: _urlCtrl,
                               keyboardType: TextInputType.url,
                               autocorrect: false,
-                              decoration: const InputDecoration(
-                                labelText: 'Sunucu Adresi (URL)',
-                                hintText: 'https://wallos.alanadiniz.com',
-                                prefixIcon: Icon(Icons.dns_outlined),
+                              decoration: InputDecoration(
+                                labelText: l.serverUrlLabel,
+                                hintText: l.serverUrlHint,
+                                prefixIcon: const Icon(Icons.dns_outlined),
                               ),
                               validator: (String? v) =>
                                   (v == null || v.trim().isEmpty)
-                                  ? 'Sunucu adresi gerekli'
+                                  ? l.serverUrlRequired
                                   : null,
                             ),
                             const SizedBox(height: 14),
@@ -153,8 +179,8 @@ class _ConnectScreenState extends State<ConnectScreen> {
                               obscureText: _obscureKey,
                               autocorrect: false,
                               decoration: InputDecoration(
-                                labelText: 'API Anahtarı',
-                                hintText: 'Wallos → Profil → API Key',
+                                labelText: l.apiKeyLabel,
+                                hintText: l.apiKeyHint,
                                 prefixIcon: const Icon(Icons.key_outlined),
                                 suffixIcon: IconButton(
                                   onPressed: () => setState(
@@ -169,7 +195,7 @@ class _ConnectScreenState extends State<ConnectScreen> {
                               ),
                               validator: (String? v) =>
                                   (v == null || v.trim().isEmpty)
-                                  ? 'API anahtarı gerekli'
+                                  ? l.apiKeyRequired
                                   : null,
                             ),
                             const SizedBox(height: 18),
@@ -183,7 +209,7 @@ class _ConnectScreenState extends State<ConnectScreen> {
                                         strokeWidth: 2,
                                       ),
                                     )
-                                  : const Text('Bağlan'),
+                                  : Text(l.connectButton),
                             ),
                           ],
                         ),

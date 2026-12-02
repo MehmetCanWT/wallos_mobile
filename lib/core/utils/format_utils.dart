@@ -1,6 +1,36 @@
 import 'package:intl/intl.dart';
 import 'package:wallos_mobile/features/wallos/domain/models.dart';
 
+const List<String> _enMonths = <String>[
+  'January',
+  'February',
+  'March',
+  'April',
+  'May',
+  'June',
+  'July',
+  'August',
+  'September',
+  'October',
+  'November',
+  'December',
+];
+
+const List<String> _enShortMonths = <String>[
+  'Jan',
+  'Feb',
+  'Mar',
+  'Apr',
+  'May',
+  'Jun',
+  'Jul',
+  'Aug',
+  'Sep',
+  'Oct',
+  'Nov',
+  'Dec',
+];
+
 const List<String> _trMonths = <String>[
   'Ocak',
   'Şubat',
@@ -31,15 +61,17 @@ const List<String> _trShortMonths = <String>[
   'Ara',
 ];
 
-String formatTrMonthYear(int year, int month) {
+String formatMonthYear(int year, int month, {String lang = 'en'}) {
   final idx = (month - 1).clamp(0, 11);
-  return '${_trMonths[idx]} $year';
+  final months = lang == 'tr' ? _trMonths : _enMonths;
+  return '${months[idx]} $year';
 }
 
-String formatWallosDate(DateTime? date) {
+String formatWallosDate(DateTime? date, {String lang = 'en'}) {
   if (date == null) return '-';
   final idx = (date.month - 1).clamp(0, 11);
-  return '${date.day} ${_trShortMonths[idx]} ${date.year}';
+  final shortMonths = lang == 'tr' ? _trShortMonths : _enShortMonths;
+  return '${date.day} ${shortMonths[idx]} ${date.year}';
 }
 
 String formatYmd(DateTime date) {
@@ -54,8 +86,12 @@ String formatCurrencyAmount(
   WallosCurrency? currency, {
   String fallbackSymbol = '',
   String fallbackCode = '',
+  String lang = 'en',
 }) {
-  final formatted = NumberFormat('#,##0.00', 'tr_TR').format(amount);
+  final formatted = NumberFormat(
+    '#,##0.00',
+    lang == 'tr' ? 'tr_TR' : 'en_US',
+  ).format(amount);
   final symbol = (currency?.symbol ?? fallbackSymbol).trim();
   final code = (currency?.code ?? fallbackCode).trim();
   if (symbol.isNotEmpty) {

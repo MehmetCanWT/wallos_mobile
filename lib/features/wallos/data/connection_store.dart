@@ -9,6 +9,8 @@ abstract class ConnectionStore {
   Future<void> clearConfig();
   Future<ThemeMode> loadThemeMode();
   Future<void> saveThemeMode(ThemeMode mode);
+  Future<String> loadLanguageCode();
+  Future<void> saveLanguageCode(String code);
 }
 
 class SecureConnectionStore implements ConnectionStore {
@@ -18,6 +20,7 @@ class SecureConnectionStore implements ConnectionStore {
   static const String _urlKey = 'wallos_server_url';
   static const String _apiKeyName = 'wallos_api_key';
   static const String _themeKey = 'wallos_theme_mode';
+  static const String _languageKey = 'wallos_language_code';
 
   final FlutterSecureStorage _secureStorage;
 
@@ -77,5 +80,18 @@ class SecureConnectionStore implements ConnectionStore {
       ThemeMode.system => 'system',
     };
     await prefs.setString(_themeKey, raw);
+  }
+
+  @override
+  Future<String> loadLanguageCode() async {
+    final prefs = await SharedPreferences.getInstance();
+    final raw = prefs.getString(_languageKey)?.trim().toLowerCase();
+    return raw == 'tr' ? 'tr' : 'en';
+  }
+
+  @override
+  Future<void> saveLanguageCode(String code) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(_languageKey, code == 'tr' ? 'tr' : 'en');
   }
 }

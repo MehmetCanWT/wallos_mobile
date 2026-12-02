@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
+import 'package:wallos_mobile/core/l10n/app_strings.dart';
 import 'package:wallos_mobile/core/theme/wallos_theme.dart';
 import 'package:wallos_mobile/core/utils/format_utils.dart';
 import 'package:wallos_mobile/features/wallos/data/wallos_api_client.dart';
@@ -205,7 +206,12 @@ class _SubscriptionFormSheetState extends State<SubscriptionFormSheet> {
       if (mounted) Navigator.of(context).pop();
     } catch (e) {
       if (mounted) {
-        setState(() => _submitError = WallosApiClient.sanitizeErrorMessage(e));
+        setState(
+          () => _submitError = WallosApiClient.sanitizeErrorMessage(
+            e,
+            lang: widget.controller.languageCode,
+          ),
+        );
       }
     } finally {
       if (mounted) setState(() => _saving = false);
@@ -215,7 +221,9 @@ class _SubscriptionFormSheetState extends State<SubscriptionFormSheet> {
   @override
   Widget build(BuildContext context) {
     final w = context.wallos;
+    final l = context.l10n;
     final c = widget.controller;
+    final lang = c.languageCode;
     final isEdit = widget.existing != null;
 
     return SafeArea(
@@ -239,7 +247,7 @@ class _SubscriptionFormSheetState extends State<SubscriptionFormSheet> {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: <Widget>[
                   Text(
-                    isEdit ? 'Aboneliği Düzenle' : 'Yeni Abonelik Ekle',
+                    isEdit ? l.editSubscriptionTitle : l.addSubscriptionTitle,
                     style: TextStyle(
                       color: w.text,
                       fontSize: 18,
@@ -263,12 +271,12 @@ class _SubscriptionFormSheetState extends State<SubscriptionFormSheet> {
                   ],
                   TextFormField(
                     controller: _nameCtrl,
-                    decoration: const InputDecoration(
-                      labelText: 'Abonelik Adı *',
-                      hintText: 'Örn. Bulut Depolama',
+                    decoration: InputDecoration(
+                      labelText: l.subscriptionNameLabel,
+                      hintText: l.subscriptionNameHint,
                     ),
                     validator: (String? v) =>
-                        (v == null || v.trim().isEmpty) ? 'Ad gerekli' : null,
+                        (v == null || v.trim().isEmpty) ? l.nameRequired : null,
                   ),
                   const SizedBox(height: 12),
                   Row(
@@ -280,8 +288,8 @@ class _SubscriptionFormSheetState extends State<SubscriptionFormSheet> {
                           keyboardType: const TextInputType.numberWithOptions(
                             decimal: true,
                           ),
-                          decoration: const InputDecoration(
-                            labelText: 'Fiyat *',
+                          decoration: InputDecoration(
+                            labelText: l.priceLabel,
                             hintText: '99.90',
                           ),
                           validator: (String? v) {
@@ -289,7 +297,7 @@ class _SubscriptionFormSheetState extends State<SubscriptionFormSheet> {
                               v?.replaceAll(',', '.').trim() ?? '',
                             );
                             if (parsed == null || parsed < 0) {
-                              return 'Geçerli tutar girin';
+                              return l.validAmountRequired;
                             }
                             return null;
                           },
@@ -306,7 +314,9 @@ class _SubscriptionFormSheetState extends State<SubscriptionFormSheet> {
                               )
                               ? _currencyId
                               : null,
-                          decoration: const InputDecoration(labelText: 'Birim'),
+                          decoration: InputDecoration(
+                            labelText: l.currencyShortLabel,
+                          ),
                           items: c.currencies
                               .map(
                                 (WallosCurrency cur) => DropdownMenuItem<int>(
@@ -330,20 +340,29 @@ class _SubscriptionFormSheetState extends State<SubscriptionFormSheet> {
                         child: DropdownButtonFormField<int>(
                           isExpanded: true,
                           initialValue: _cycle,
-                          decoration: const InputDecoration(
-                            labelText: 'Ödeme Döngüsü',
+                          decoration: InputDecoration(
+                            labelText: l.billingCycleFieldLabel,
                           ),
-                          items: const <DropdownMenuItem<int>>[
-                            DropdownMenuItem<int>(value: 1, child: Text('Gün')),
+                          items: <DropdownMenuItem<int>>[
+                            DropdownMenuItem<int>(
+                              value: 1,
+                              child: Text(l.cycleDay),
+                            ),
                             DropdownMenuItem<int>(
                               value: 2,
-                              child: Text('Hafta'),
+                              child: Text(l.cycleWeek),
                             ),
-                            DropdownMenuItem<int>(value: 3, child: Text('Ay')),
-                            DropdownMenuItem<int>(value: 4, child: Text('Yıl')),
+                            DropdownMenuItem<int>(
+                              value: 3,
+                              child: Text(l.cycleMonth),
+                            ),
+                            DropdownMenuItem<int>(
+                              value: 4,
+                              child: Text(l.cycleYear),
+                            ),
                             DropdownMenuItem<int>(
                               value: 5,
-                              child: Text('Tek Seferlik'),
+                              child: Text(l.cycleOneTime),
                             ),
                           ],
                           onChanged: (int? val) {
@@ -371,8 +390,8 @@ class _SubscriptionFormSheetState extends State<SubscriptionFormSheet> {
                               setState(_recalculateNextPayment);
                             }
                           },
-                          decoration: const InputDecoration(
-                            labelText: 'Sıklık',
+                          decoration: InputDecoration(
+                            labelText: l.frequencyLabel,
                           ),
                         ),
                       ),
@@ -388,7 +407,9 @@ class _SubscriptionFormSheetState extends State<SubscriptionFormSheet> {
                           label: FittedBox(
                             fit: BoxFit.scaleDown,
                             child: Text(
-                              'Başlangıç: ${formatWallosDate(_startDate)}',
+                              l.startDateButton(
+                                formatWallosDate(_startDate, lang: lang),
+                              ),
                             ),
                           ),
                         ),
@@ -401,7 +422,9 @@ class _SubscriptionFormSheetState extends State<SubscriptionFormSheet> {
                           label: FittedBox(
                             fit: BoxFit.scaleDown,
                             child: Text(
-                              'Sonraki: ${formatWallosDate(_nextPayment)}',
+                              l.nextDateButton(
+                                formatWallosDate(_nextPayment, lang: lang),
+                              ),
                             ),
                           ),
                         ),
@@ -412,9 +435,9 @@ class _SubscriptionFormSheetState extends State<SubscriptionFormSheet> {
                   SwitchListTile.adaptive(
                     dense: true,
                     contentPadding: EdgeInsets.zero,
-                    title: const Text(
-                      'Sonraki tarihi otomatik belirle',
-                      style: TextStyle(fontSize: 13),
+                    title: Text(
+                      l.autoDetermineNextDate,
+                      style: const TextStyle(fontSize: 13),
                     ),
                     value: _autoFillNextDate,
                     onChanged: _cycle == 5
@@ -433,7 +456,7 @@ class _SubscriptionFormSheetState extends State<SubscriptionFormSheet> {
                           ? null
                           : () => setState(_recalculateNextPayment),
                       icon: const Icon(Icons.auto_fix_high_outlined, size: 16),
-                      label: const Text('Otomatik Hesapla'),
+                      label: Text(l.autoCalculateButton),
                     ),
                   ),
                   Row(
@@ -446,8 +469,13 @@ class _SubscriptionFormSheetState extends State<SubscriptionFormSheet> {
                             fit: BoxFit.scaleDown,
                             child: Text(
                               _cancellationDate != null
-                                  ? 'İptal Tarihi: ${formatWallosDate(_cancellationDate)}'
-                                  : 'İptal Tarihi Seç (İsteğe Bağlı)',
+                                  ? l.cancellationDateButton(
+                                      formatWallosDate(
+                                        _cancellationDate,
+                                        lang: lang,
+                                      ),
+                                    )
+                                  : l.pickCancellationOptional,
                             ),
                           ),
                         ),
@@ -455,7 +483,7 @@ class _SubscriptionFormSheetState extends State<SubscriptionFormSheet> {
                       if (_cancellationDate != null) ...<Widget>[
                         const SizedBox(width: 6),
                         IconButton(
-                          tooltip: 'İptal Tarihini Temizle',
+                          tooltip: l.clearCancellationTooltip,
                           onPressed: () =>
                               setState(() => _cancellationDate = null),
                           icon: const Icon(Icons.close, size: 18),
@@ -473,7 +501,7 @@ class _SubscriptionFormSheetState extends State<SubscriptionFormSheet> {
                           )
                           ? _categoryId
                           : null,
-                      decoration: const InputDecoration(labelText: 'Kategori'),
+                      decoration: InputDecoration(labelText: l.categoryLabel),
                       items: c.categories
                           .map(
                             (WallosCategory cat) => DropdownMenuItem<int>(
@@ -497,8 +525,8 @@ class _SubscriptionFormSheetState extends State<SubscriptionFormSheet> {
                           )
                           ? _paymentMethodId
                           : null,
-                      decoration: const InputDecoration(
-                        labelText: 'Ödeme Yöntemi',
+                      decoration: InputDecoration(
+                        labelText: l.paymentMethodLabel,
                       ),
                       items: c.paymentMethods
                           .map(
@@ -523,9 +551,7 @@ class _SubscriptionFormSheetState extends State<SubscriptionFormSheet> {
                           )
                           ? _payerUserId
                           : null,
-                      decoration: const InputDecoration(
-                        labelText: 'Ödeyen Kişi',
-                      ),
+                      decoration: InputDecoration(labelText: l.payerLabel),
                       items: c.household
                           .map(
                             (WallosHouseholdMember m) => DropdownMenuItem<int>(
@@ -541,8 +567,8 @@ class _SubscriptionFormSheetState extends State<SubscriptionFormSheet> {
                   const SizedBox(height: 12),
                   TextFormField(
                     controller: _urlCtrl,
-                    decoration: const InputDecoration(
-                      labelText: 'Web Adresi (URL)',
+                    decoration: InputDecoration(
+                      labelText: l.webAddressLabel,
                       hintText: 'https://...',
                     ),
                   ),
@@ -567,8 +593,8 @@ class _SubscriptionFormSheetState extends State<SubscriptionFormSheet> {
                         child: TextFormField(
                           controller: _logoUrlCtrl,
                           onChanged: (_) => setState(() {}),
-                          decoration: const InputDecoration(
-                            labelText: 'Logo URL (İsteğe Bağlı)',
+                          decoration: InputDecoration(
+                            labelText: l.logoUrlOptionalLabel,
                             hintText: 'https://.../logo.png',
                           ),
                         ),
@@ -577,7 +603,7 @@ class _SubscriptionFormSheetState extends State<SubscriptionFormSheet> {
                       OutlinedButton.icon(
                         onPressed: () => unawaited(_openIconPicker()),
                         icon: const Icon(Icons.image_search_outlined, size: 18),
-                        label: const Text('İkon Ara'),
+                        label: Text(l.searchIconButton),
                       ),
                     ],
                   ),
@@ -585,12 +611,12 @@ class _SubscriptionFormSheetState extends State<SubscriptionFormSheet> {
                   TextFormField(
                     controller: _notesCtrl,
                     maxLines: 2,
-                    decoration: const InputDecoration(labelText: 'Notlar'),
+                    decoration: InputDecoration(labelText: l.notesLabel),
                   ),
                   const SizedBox(height: 8),
                   SwitchListTile.adaptive(
                     contentPadding: EdgeInsets.zero,
-                    title: const Text('Otomatik Yenileme'),
+                    title: Text(l.autoRenewLabel),
                     value: _cycle == 5 ? false : _autoRenew,
                     onChanged: _cycle == 5
                         ? null
@@ -598,13 +624,13 @@ class _SubscriptionFormSheetState extends State<SubscriptionFormSheet> {
                   ),
                   SwitchListTile.adaptive(
                     contentPadding: EdgeInsets.zero,
-                    title: const Text('Pasif / Devre Dışı'),
+                    title: Text(l.inactiveDisabledSwitch),
                     value: _inactive,
                     onChanged: (bool v) => setState(() => _inactive = v),
                   ),
                   SwitchListTile.adaptive(
                     contentPadding: EdgeInsets.zero,
-                    title: const Text('Ödeme Bildirimi'),
+                    title: Text(l.paymentNotificationSwitch),
                     value: _notify,
                     onChanged: (bool v) => setState(() => _notify = v),
                   ),
@@ -612,8 +638,8 @@ class _SubscriptionFormSheetState extends State<SubscriptionFormSheet> {
                     TextFormField(
                       controller: _notifyDaysCtrl,
                       keyboardType: TextInputType.number,
-                      decoration: const InputDecoration(
-                        labelText: 'Kaç Gün Önce Hatırlat',
+                      decoration: InputDecoration(
+                        labelText: l.notifyDaysBeforeLabel,
                       ),
                     ),
                     const SizedBox(height: 12),
@@ -623,8 +649,8 @@ class _SubscriptionFormSheetState extends State<SubscriptionFormSheet> {
                     onPressed: _saving ? null : _submit,
                     child: Text(
                       _saving
-                          ? 'Kaydediliyor...'
-                          : (isEdit ? 'Güncelle' : 'Ekle'),
+                          ? l.savingButton
+                          : (isEdit ? l.updateButton : l.addButton),
                     ),
                   ),
                 ],

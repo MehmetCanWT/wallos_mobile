@@ -280,7 +280,7 @@ class WallosNotificationSummary {
 
   factory WallosNotificationSummary.fromJson(Map<String, dynamic> json) {
     const channelKeys = <(String, String)>[
-      ('email_notifications', 'E-posta'),
+      ('email_notifications', 'Email'),
       ('discord_notifications', 'Discord'),
       ('telegram_notifications', 'Telegram'),
       ('ntfy_notifications', 'ntfy'),
@@ -612,15 +612,25 @@ class WallosSubscription {
     };
   }
 
-  String billingCycleLabel() {
+  String billingCycleLabel({String lang = 'en'}) {
     final safeFreq = frequency < 1 ? 1 : frequency;
+    if (lang == 'tr') {
+      return switch (cycle) {
+        1 => safeFreq == 1 ? 'Günlük' : '$safeFreq günde bir',
+        2 => safeFreq == 1 ? 'Haftalık' : '$safeFreq haftada bir',
+        3 => safeFreq == 1 ? 'Aylık' : '$safeFreq ayda bir',
+        4 => safeFreq == 1 ? 'Yıllık' : '$safeFreq yılda bir',
+        5 => 'Tek Seferlik',
+        _ => 'Aylık',
+      };
+    }
     return switch (cycle) {
-      1 => safeFreq == 1 ? 'Günlük' : '$safeFreq günde bir',
-      2 => safeFreq == 1 ? 'Haftalık' : '$safeFreq haftada bir',
-      3 => safeFreq == 1 ? 'Aylık' : '$safeFreq ayda bir',
-      4 => safeFreq == 1 ? 'Yıllık' : '$safeFreq yılda bir',
-      5 => 'Tek Seferlik',
-      _ => 'Aylık',
+      1 => safeFreq == 1 ? 'Daily' : 'Every $safeFreq days',
+      2 => safeFreq == 1 ? 'Weekly' : 'Every $safeFreq weeks',
+      3 => safeFreq == 1 ? 'Monthly' : 'Every $safeFreq months',
+      4 => safeFreq == 1 ? 'Yearly' : 'Every $safeFreq years',
+      5 => 'One-time',
+      _ => 'Monthly',
     };
   }
 
