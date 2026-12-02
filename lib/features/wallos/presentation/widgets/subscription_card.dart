@@ -1,0 +1,235 @@
+import 'package:material_ui/material_ui.dart';
+import 'package:wallos_mobile/core/theme/wallos_theme.dart';
+import 'package:wallos_mobile/core/utils/format_utils.dart';
+import 'package:wallos_mobile/features/wallos/data/wallos_controller.dart';
+import 'package:wallos_mobile/features/wallos/domain/models.dart';
+import 'package:wallos_mobile/features/wallos/presentation/widgets/subscription_logo.dart';
+
+class SubscriptionCard extends StatelessWidget {
+  const SubscriptionCard({
+    required this.subscription,
+    required this.controller,
+    required this.onTap,
+    super.key,
+  });
+
+  final WallosSubscription subscription;
+  final WallosController controller;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final w = context.wallos;
+    final settings = controller.settings;
+    final baseUrl = controller.serverConfig?.baseUrl ?? '';
+    final currenciesById = controller.currenciesById;
+    final currency = currenciesById[subscription.currencyId];
+    final mainCurrency = controller.mainCurrency;
+
+    final displayPrice = settings.monthlyPrice
+        ? subscription.monthlyEquivalentPrice(
+            currenciesById: currenciesById,
+            mainCurrencyId: controller.mainCurrencyId,
+            convertCurrency: settings.convertCurrency,
+          )
+        : (subscription.convertedPrice(
+                currenciesById: currenciesById,
+                mainCurrencyId: controller.mainCurrencyId,
+                convertCurrency: settings.convertCurrency,
+              ) ??
+              subscription.price);
+
+    final displayCurrency = (settings.convertCurrency || settings.monthlyPrice)
+        ? (mainCurrency ?? currency)
+        : currency;
+
+    final showOriginal =
+        settings.showOriginalPrice &&
+        settings.convertCurrency &&
+        subscription.currencyId != controller.mainCurrencyId;
+
+    final now = DateTime.now();
+    final progress = settings.showSubscriptionProgress
+        ? subscription.progressPercent(now)
+        : 0.0;
+    final isPaid = subscription.isPaidThisCycle(now);
+
+    return Opacity(
+      opacity: subscription.inactive ? 0.58 : 1.0,
+      child: Material(
+        color: w.boxBackground,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(16),
+          side: BorderSide(color: w.boxBorder),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: <Widget>[
+              Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 12,
+                ),
+                child: Row(
+                  children: <Widget>[
+                    SubscriptionLogo(
+                      name: subscription.name,
+                      logoUrl: subscription.resolvedLogoUrl(baseUrl),
+                      square: settings.squareIcons,
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: <Widget>[
+                          Row(
+                            children: <Widget>[
+                              Flexible(
+                                child: Text(
+                                  subscription.name,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    color: w.text,
+                                    fontWeight: FontWeight.w700,
+                                    fontSize: 15,
+                                  ),
+                                ),
+                              ),
+                              if (isPaid) ...<Widget>[
+                                const SizedBox(width: 6),
+                                Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 6,
+                                    vertical: 2,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: w.success.withValues(alpha: 0.14),
+                                    borderRadius: BorderRadius.circular(999),
+                                  ),
+                                  child: Text(
+                                    'Ödendi',
+                                    style: TextStyle(
+                                      color: w.success,
+                                      fontSize: 10,
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ],
+                          ),
+                          const SizedBox(height: 4),
+                          Wrap(
+                            spacing: 8,
+                            runSpacing: 2,
+                            crossAxisAlignment: WrapCrossAlignment.center,
+                            children: <Widget>[
+                              Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: <Widget>[
+                                  Icon(
+                                    subscription.isOneTime
+                                        ? Icons.receipt_long_outlined
+                                        : (subscription.autoRenew
+                                              ? Icons.autorenew
+                                              : Icons.pan_tool_alt_outlined),
+                                    size: 13,
+                                    color: w.textMuted,
+                                  ),
+                                  const SizedBox(width: 3),
+                                  Text(
+                                    subscription.billingCycleLabel(),
+                                    style: TextStyle(
+                                      color: w.textMuted,
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.w500,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                              Text(
+                                formatWallosDate(subscription.nextPayment),
+                                style: TextStyle(
+                                  color: w.textMuted,
+                                  fontSize: 12,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 118),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.end,
+                        children: <Widget>[
+                          FittedBox(
+                            fit: BoxFit.scaleDown,
+                            alignment: Alignment.centerRight,
+                            child: Text(
+                              formatCurrencyAmount(
+                                displayPrice,
+                                displayCurrency,
+                              ),
+                              maxLines: 1,
+                              style: TextStyle(
+                                color: w.text,
+                                fontWeight: FontWeight.w800,
+                                fontSize: 15,
+                                fontFeatures: const <FontFeature>[
+                                  FontFeature.tabularFigures(),
+                                ],
+                              ),
+                            ),
+                          ),
+                          if (showOriginal)
+                            FittedBox(
+                              fit: BoxFit.scaleDown,
+                              alignment: Alignment.centerRight,
+                              child: Text(
+                                '(${formatCurrencyAmount(subscription.price, currency)})',
+                                maxLines: 1,
+                                style: TextStyle(
+                                  color: w.textMuted,
+                                  fontSize: 11,
+                                ),
+                              ),
+                            )
+                          else if (subscription.categoryName.isNotEmpty)
+                            Text(
+                              subscription.categoryName,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                color: w.textMuted,
+                                fontSize: 11,
+                              ),
+                            ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              if (settings.showSubscriptionProgress &&
+                  !subscription.inactive &&
+                  !subscription.isOneTime)
+                LinearProgressIndicator(
+                  value: progress,
+                  minHeight: 3,
+                  backgroundColor: w.surfaceHover,
+                  valueColor: AlwaysStoppedAnimation<Color>(w.main),
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
