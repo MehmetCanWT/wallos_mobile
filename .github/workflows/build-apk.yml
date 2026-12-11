@@ -44,14 +44,16 @@ jobs:
 
       - name: Build Android arm64 APK
         run: |
+          VERSION=$(grep '^version:' pubspec.yaml | awk '{print $2}' | cut -d'+' -f1)
           flutter build apk --release --target-platform android-arm64
           mkdir -p dist
-          cp build/app/outputs/flutter-apk/app-release.apk dist/Wallos-arm64.apk
+          cp build/app/outputs/flutter-apk/app-release.apk "dist/Wallos-v${VERSION}-arm64.apk"
 
       - name: Build Android universal APK
         run: |
+          VERSION=$(grep '^version:' pubspec.yaml | awk '{print $2}' | cut -d'+' -f1)
           flutter build apk --release
-          cp build/app/outputs/flutter-apk/app-release.apk dist/Wallos-universal.apk
+          cp build/app/outputs/flutter-apk/app-release.apk "dist/Wallos-v${VERSION}-universal.apk"
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v7

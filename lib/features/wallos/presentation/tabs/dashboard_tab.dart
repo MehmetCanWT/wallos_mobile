@@ -60,19 +60,54 @@ class DashboardTab extends StatelessWidget {
         ? (budgetUsed / budgetTarget).clamp(0.0, 1.0)
         : 0.0;
     final overBudget = budgetTarget > 0 && budgetUsed > budgetTarget;
+    final aiRecs =
+        c.aiState?.recommendations ?? const <WallosAiRecommendation>[];
 
     return RefreshIndicator(
       onRefresh: c.refreshAll,
       child: ListView(
         padding: const EdgeInsets.fromLTRB(16, 16, 16, 88),
         children: <Widget>[
-          Text(
-            l.greeting(username),
-            style: TextStyle(
-              color: w.text,
-              fontSize: 24,
-              fontWeight: FontWeight.w800,
-            ),
+          Row(
+            children: <Widget>[
+              Expanded(
+                child: Text(
+                  l.greeting(username),
+                  style: TextStyle(
+                    color: w.text,
+                    fontSize: 24,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+              ),
+              if (c.isAdmin)
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 4,
+                  ),
+                  decoration: BoxDecoration(
+                    color: w.main.withValues(alpha: 0.14),
+                    borderRadius: BorderRadius.circular(999),
+                    border: Border.all(color: w.main.withValues(alpha: 0.35)),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: <Widget>[
+                      Icon(Icons.shield_outlined, size: 14, color: w.main),
+                      const SizedBox(width: 4),
+                      Text(
+                        l.adminBadge,
+                        style: TextStyle(
+                          color: w.main,
+                          fontSize: 11,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+            ],
           ),
           const SizedBox(height: 16),
           if (overdue.isNotEmpty) ...<Widget>[
@@ -96,6 +131,27 @@ class DashboardTab extends StatelessWidget {
                   controller: c,
                   accentBorder: w.error.withValues(alpha: 0.55),
                   onTap: () => _openDetail(context, sub),
+                  quickAction: OutlinedButton(
+                    style: OutlinedButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 4,
+                      ),
+                      minimumSize: const Size(0, 30),
+                      visualDensity: VisualDensity.compact,
+                    ),
+                    onPressed: c.isMutating
+                        ? null
+                        : () => unawaited(
+                            !sub.autoRenew
+                                ? c.renewSubscription(sub.id)
+                                : c.markPaid(sub.id),
+                          ),
+                    child: Text(
+                      !sub.autoRenew ? l.renewButton : l.paidBadge,
+                      style: const TextStyle(fontSize: 11),
+                    ),
+                  ),
                 ),
               ),
             ),
@@ -299,6 +355,60 @@ class DashboardTab extends StatelessWidget {
               ),
             ),
           ],
+          if (aiRecs.isNotEmpty) ...<Widget>[
+            const SizedBox(height: 16),
+            _SectionHeading(title: l.aiRecommendationsTitle),
+            const SizedBox(height: 8),
+            ...aiRecs
+                .take(2)
+                .map(
+                  (WallosAiRecommendation rec) => Padding(
+                    padding: const EdgeInsets.only(bottom: 8),
+                    child: Card(
+                      child: Padding(
+                        padding: const EdgeInsets.all(14),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: <Widget>[
+                            Row(
+                              children: <Widget>[
+                                Icon(
+                                  Icons.auto_awesome_outlined,
+                                  size: 16,
+                                  color: w.main,
+                                ),
+                                const SizedBox(width: 6),
+                                Expanded(
+                                  child: Text(
+                                    rec.title,
+                                    style: TextStyle(
+                                      color: w.text,
+                                      fontWeight: FontWeight.w700,
+                                      fontSize: 14,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                            if (rec.description.isNotEmpty) ...<Widget>[
+                              const SizedBox(height: 4),
+                              Text(
+                                rec.description,
+                                maxLines: 3,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  color: w.textMuted,
+                                  fontSize: 12,
+                                ),
+                              ),
+                            ],
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+          ],
         ],
       ),
     );
@@ -388,16 +498,31 @@ class _CompactDashRow extends StatelessWidget {
     required this.controller,
     required this.onTap,
     this.accentBorder,
+    this.quickAction,
   });
 
   final WallosSubscription subscription;
   final WallosController controller;
   final VoidCallback onTap;
   final Color? accentBorder;
+  final Widget? quickAction;
+
+  String _relativeDueLabel(AppStrings l) {
+    final next = subscription.nextPayment;
+    if (next == null) return '';
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    final due = DateTime(next.year, next.month, next.day);
+    final diff = due.difference(today).inDays;
+    if (diff < 0) return l.dueOverdueDays(-diff);
+    if (diff == 0) return l.dueToday;
+    return l.dueInDays(diff);
+  }
 
   @override
   Widget build(BuildContext context) {
     final w = context.wallos;
+    final l = context.l10n;
     final cur = controller.currenciesById[subscription.currencyId];
     final baseUrl = controller.serverConfig?.baseUrl ?? '';
     final converted =
@@ -410,6 +535,7 @@ class _CompactDashRow extends StatelessWidget {
     final displayCur = controller.settings.convertCurrency
         ? (controller.mainCurrency ?? cur)
         : cur;
+    final rel = _relativeDueLabel(l);
 
     return Material(
       color: w.boxBackground,
@@ -446,18 +572,26 @@ class _CompactDashRow extends StatelessWidget {
                       ),
                     ),
                     Text(
-                      formatWallosDate(
-                        subscription.nextPayment,
-                        lang: controller.languageCode,
-                      ),
+                      rel.isNotEmpty
+                          ? '${formatWallosDate(subscription.nextPayment, lang: controller.languageCode)} • $rel'
+                          : formatWallosDate(
+                              subscription.nextPayment,
+                              lang: controller.languageCode,
+                            ),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
                       style: TextStyle(color: w.textMuted, fontSize: 12),
                     ),
                   ],
                 ),
               ),
-              const SizedBox(width: 10),
+              if (quickAction != null) ...<Widget>[
+                const SizedBox(width: 8),
+                quickAction!,
+              ],
+              const SizedBox(width: 8),
               ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 110),
+                constraints: const BoxConstraints(maxWidth: 102),
                 child: FittedBox(
                   fit: BoxFit.scaleDown,
                   alignment: Alignment.centerRight,

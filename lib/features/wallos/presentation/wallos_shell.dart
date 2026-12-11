@@ -86,19 +86,45 @@ class _WallosShellState extends State<WallosShell> {
               child: InkWell(
                 borderRadius: BorderRadius.circular(999),
                 onTap: () => setState(() => _index = 4),
-                child: CircleAvatar(
-                  radius: 15,
-                  backgroundColor: w.main.withValues(alpha: 0.16),
-                  child: Text(
-                    c.user!.username.trim().isNotEmpty
-                        ? c.user!.username.trim()[0].toUpperCase()
-                        : 'W',
-                    style: TextStyle(
-                      color: w.main,
-                      fontWeight: FontWeight.w800,
-                      fontSize: 13,
+                child: Stack(
+                  clipBehavior: Clip.none,
+                  children: <Widget>[
+                    CircleAvatar(
+                      radius: 15,
+                      backgroundColor: w.main.withValues(alpha: 0.16),
+                      child: Text(
+                        c.user!.username.trim().isNotEmpty
+                            ? c.user!.username.trim()[0].toUpperCase()
+                            : 'W',
+                        style: TextStyle(
+                          color: w.main,
+                          fontWeight: FontWeight.w800,
+                          fontSize: 13,
+                        ),
+                      ),
                     ),
-                  ),
+                    if (c.isAdmin)
+                      Positioned(
+                        right: -3,
+                        bottom: -3,
+                        child: Container(
+                          padding: const EdgeInsets.all(2),
+                          decoration: BoxDecoration(
+                            color: w.main,
+                            shape: BoxShape.circle,
+                            border: Border.all(
+                              color: w.headerBackground,
+                              width: 1.5,
+                            ),
+                          ),
+                          child: Icon(
+                            Icons.shield,
+                            size: 9,
+                            color: w.textInverted,
+                          ),
+                        ),
+                      ),
+                  ],
                 ),
               ),
             ),
@@ -109,7 +135,7 @@ class _WallosShellState extends State<WallosShell> {
           if (c.errorMessage != null && c.errorMessage!.isNotEmpty)
             Container(
               width: double.infinity,
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
               color: w.error.withValues(alpha: 0.12),
               child: Row(
                 children: <Widget>[
@@ -122,6 +148,13 @@ class _WallosShellState extends State<WallosShell> {
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(color: w.error, fontSize: 12),
                     ),
+                  ),
+                  IconButton(
+                    visualDensity: VisualDensity.compact,
+                    iconSize: 16,
+                    color: w.error,
+                    onPressed: c.clearError,
+                    icon: const Icon(Icons.close),
                   ),
                 ],
               ),

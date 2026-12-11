@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 import 'package:wallos_mobile/core/l10n/app_strings.dart';
 import 'package:wallos_mobile/core/theme/wallos_theme.dart';
+import 'package:wallos_mobile/core/utils/format_utils.dart';
 import 'package:wallos_mobile/features/wallos/data/wallos_controller.dart';
 import 'package:wallos_mobile/features/wallos/domain/models.dart';
 import 'package:wallos_mobile/features/wallos/presentation/widgets/subscription_card.dart';
@@ -33,12 +34,22 @@ class _SubscriptionsTabState extends State<SubscriptionsTab> {
     super.dispose();
   }
 
+  Color _parseColor(String raw, Color fallback) {
+    final clean = raw.trim().replaceFirst('#', '');
+    if (clean.length == 6) {
+      final v = int.tryParse('FF$clean', radix: 16);
+      if (v != null) return Color(v);
+    }
+    return fallback;
+  }
+
   void _openFilterSheet() {
     final c = widget.controller;
     var tempState = c.filterState;
     var tempCategory = c.filterCategoryId;
     var tempPayment = c.filterPaymentMethodId;
     var tempMember = c.filterMemberId;
+    var tempFolder = c.filterFolderId;
 
     unawaited(
       showModalBottomSheet<void>(
@@ -89,6 +100,30 @@ class _SubscriptionsTabState extends State<SubscriptionsTab> {
                           onChanged: (int? v) =>
                               setSheetState(() => tempState = v),
                         ),
+                        if (c.folders.isNotEmpty) ...<Widget>[
+                          const SizedBox(height: 12),
+                          DropdownButtonFormField<int?>(
+                            isExpanded: true,
+                            initialValue: tempFolder,
+                            decoration: InputDecoration(
+                              labelText: l.folderLabel,
+                            ),
+                            items: <DropdownMenuItem<int?>>[
+                              DropdownMenuItem<int?>(
+                                value: null,
+                                child: Text(l.allFolders),
+                              ),
+                              ...c.folders.map(
+                                (WallosFolder f) => DropdownMenuItem<int?>(
+                                  value: f.id,
+                                  child: Text(f.name),
+                                ),
+                              ),
+                            ],
+                            onChanged: (int? v) =>
+                                setSheetState(() => tempFolder = v),
+                          ),
+                        ],
                         if (c.categories.isNotEmpty) ...<Widget>[
                           const SizedBox(height: 12),
                           DropdownButtonFormField<int?>(
@@ -185,6 +220,7 @@ class _SubscriptionsTabState extends State<SubscriptionsTab> {
                                     categoryId: tempCategory,
                                     paymentMethodId: tempPayment,
                                     memberId: tempMember,
+                                    folderId: tempFolder,
                                   );
                                   Navigator.of(ctx).pop();
                                 },
@@ -263,19 +299,173 @@ class _SubscriptionsTabState extends State<SubscriptionsTab> {
     );
   }
 
+  Future<void> _openBulkActionsSheet() async {
+    final c = widget.controller;
+    final l = context.l10n;
+    final w = context.wallos;
+    await showModalBottomSheet<void>(
+      context: context,
+      useSafeArea: true,
+      showDragHandle: true,
+      builder: (BuildContext ctx) {
+        return SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 20),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: <Widget>[
+                Text(
+                  '${l.bulkActionsButton} (${c.selectedSubscriptionIds.length})',
+                  style: TextStyle(
+                    color: w.text,
+                    fontSize: 17,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+                const SizedBox(height: 8),
+                ListTile(
+                  leading: const Icon(Icons.notifications_active_outlined),
+                  title: Text(l.bulkEnableNotifications),
+                  onTap: () async {
+                    Navigator.of(ctx).pop();
+                    await c.bulkEditSelected(action: 'enable_notifications');
+                  },
+                ),
+                ListTile(
+                  leading: const Icon(Icons.notifications_off_outlined),
+                  title: Text(l.bulkDisableNotifications),
+                  onTap: () async {
+                    Navigator.of(ctx).pop();
+                    await c.bulkEditSelected(action: 'disable_notifications');
+                  },
+                ),
+                if (c.categories.isNotEmpty)
+                  ListTile(
+                    leading: const Icon(Icons.category_outlined),
+                    title: Text(l.bulkSetCategory),
+                    onTap: () async {
+                      Navigator.of(ctx).pop();
+                      await _pickBulkCategory();
+                    },
+                  ),
+                if (c.paymentMethods.isNotEmpty)
+                  ListTile(
+                    leading: const Icon(Icons.credit_card_outlined),
+                    title: Text(l.bulkSetPaymentMethod),
+                    onTap: () async {
+                      Navigator.of(ctx).pop();
+                      await _pickBulkPaymentMethod();
+                    },
+                  ),
+                ListTile(
+                  leading: Icon(Icons.delete_outline, color: w.error),
+                  title: Text(
+                    l.bulkDeleteSelected,
+                    style: TextStyle(color: w.error),
+                  ),
+                  onTap: () async {
+                    Navigator.of(ctx).pop();
+                    final count = c.selectedSubscriptionIds.length;
+                    final confirmed = await showDialog<bool>(
+                      context: context,
+                      builder: (BuildContext dlgCtx) => AlertDialog(
+                        title: Text(l.confirmDeleteTitle),
+                        content: Text(l.confirmBulkDeleteMessage(count)),
+                        actions: <Widget>[
+                          TextButton(
+                            onPressed: () => Navigator.of(dlgCtx).pop(false),
+                            child: Text(l.cancelButton),
+                          ),
+                          FilledButton(
+                            style: FilledButton.styleFrom(
+                              backgroundColor: w.error,
+                            ),
+                            onPressed: () => Navigator.of(dlgCtx).pop(true),
+                            child: Text(l.deleteButton),
+                          ),
+                        ],
+                      ),
+                    );
+                    if (confirmed == true) {
+                      await c.bulkEditSelected(action: 'delete');
+                    }
+                  },
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  Future<void> _pickBulkCategory() async {
+    final c = widget.controller;
+    final picked = await showDialog<int>(
+      context: context,
+      builder: (BuildContext ctx) => SimpleDialog(
+        title: Text(context.l10n.bulkSetCategory),
+        children: c.categories
+            .map(
+              (WallosCategory cat) => SimpleDialogOption(
+                onPressed: () => Navigator.of(ctx).pop(cat.id),
+                child: Text(cat.name),
+              ),
+            )
+            .toList(),
+      ),
+    );
+    if (picked != null) {
+      await c.bulkEditSelected(
+        action: 'set_category',
+        value: picked.toString(),
+      );
+    }
+  }
+
+  Future<void> _pickBulkPaymentMethod() async {
+    final c = widget.controller;
+    final picked = await showDialog<int>(
+      context: context,
+      builder: (BuildContext ctx) => SimpleDialog(
+        title: Text(context.l10n.bulkSetPaymentMethod),
+        children: c.paymentMethods
+            .map(
+              (WallosPaymentMethod pm) => SimpleDialogOption(
+                onPressed: () => Navigator.of(ctx).pop(pm.id),
+                child: Text(pm.name),
+              ),
+            )
+            .toList(),
+      ),
+    );
+    if (picked != null) {
+      await c.bulkEditSelected(
+        action: 'set_payment_method',
+        value: picked.toString(),
+      );
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final w = context.wallos;
     final l = context.l10n;
     final c = widget.controller;
     final items = c.filteredSubscriptions;
+    final monthlyFormatted = formatCurrencyAmount(
+      c.filteredMonthlyTotal,
+      c.mainCurrency,
+      lang: c.languageCode,
+    );
 
     return RefreshIndicator(
       onRefresh: c.refreshAll,
       child: Column(
         children: <Widget>[
           Padding(
-            padding: const EdgeInsets.fromLTRB(16, 14, 16, 10),
+            padding: const EdgeInsets.fromLTRB(16, 14, 16, 8),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: <Widget>[
@@ -300,7 +490,7 @@ class _SubscriptionsTabState extends State<SubscriptionsTab> {
                         ),
                       ),
                     ),
-                    const SizedBox(width: 8),
+                    const SizedBox(width: 6),
                     IconButton.outlined(
                       tooltip: l.filterTooltip,
                       onPressed: _openFilterSheet,
@@ -318,29 +508,97 @@ class _SubscriptionsTabState extends State<SubscriptionsTab> {
                       onPressed: _openSortSheet,
                       icon: const Icon(Icons.swap_vert),
                     ),
+                    const SizedBox(width: 4),
+                    IconButton.outlined(
+                      tooltip: l.selectModeTooltip,
+                      onPressed: items.isEmpty
+                          ? null
+                          : () => c.setSelectionMode(!c.isSelectionMode),
+                      style: c.isSelectionMode
+                          ? IconButton.styleFrom(
+                              side: BorderSide(color: w.main, width: 1.5),
+                              foregroundColor: w.main,
+                            )
+                          : null,
+                      icon: const Icon(Icons.checklist_outlined),
+                    ),
                   ],
                 ),
-                if (c.hasActiveFilters) ...<Widget>[
+                if (c.folders.isNotEmpty) ...<Widget>[
                   const SizedBox(height: 8),
-                  Wrap(
-                    spacing: 6,
-                    runSpacing: 6,
-                    crossAxisAlignment: WrapCrossAlignment.center,
-                    children: <Widget>[
-                      Text(
-                        l.resultsShowing(items.length),
-                        style: TextStyle(color: w.textMuted, fontSize: 12),
+                  SizedBox(
+                    height: 34,
+                    child: ListView(
+                      scrollDirection: Axis.horizontal,
+                      children: <Widget>[
+                        Padding(
+                          padding: const EdgeInsets.only(right: 6),
+                          child: ChoiceChip(
+                            label: Text(l.allFolders),
+                            selected: c.filterFolderId == null,
+                            onSelected: (_) => c.setFilterFolderId(null),
+                          ),
+                        ),
+                        ...c.folders.map((WallosFolder folder) {
+                          final dotColor = _parseColor(folder.color, w.main);
+                          return Padding(
+                            padding: const EdgeInsets.only(right: 6),
+                            child: ChoiceChip(
+                              avatar: Container(
+                                width: 8,
+                                height: 8,
+                                decoration: BoxDecoration(
+                                  color: dotColor,
+                                  shape: BoxShape.circle,
+                                ),
+                              ),
+                              label: Text('${folder.name} (${folder.count})'),
+                              selected: c.filterFolderId == folder.id,
+                              onSelected: (_) => c.setFilterFolderId(
+                                c.filterFolderId == folder.id
+                                    ? null
+                                    : folder.id,
+                              ),
+                            ),
+                          );
+                        }),
+                      ],
+                    ),
+                  ),
+                ],
+                const SizedBox(height: 6),
+                Row(
+                  children: <Widget>[
+                    Expanded(
+                      child: Text(
+                        l.monthlySummaryShort(items.length, monthlyFormatted),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          color: w.textMuted,
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                        ),
                       ),
-                      ActionChip(
-                        label: Text(l.resetFilter),
+                    ),
+                    if (c.hasActiveFilters)
+                      TextButton(
+                        style: TextButton.styleFrom(
+                          padding: const EdgeInsets.symmetric(horizontal: 8),
+                          minimumSize: const Size(0, 28),
+                          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                        ),
                         onPressed: () {
                           _searchCtrl.clear();
                           c.resetFilters();
                         },
+                        child: Text(
+                          l.resetFilter,
+                          style: const TextStyle(fontSize: 12),
+                        ),
                       ),
-                    ],
-                  ),
-                ],
+                  ],
+                ),
               ],
             ),
           ),
@@ -401,32 +659,115 @@ class _SubscriptionsTabState extends State<SubscriptionsTab> {
                     ],
                   )
                 : ListView.builder(
-                    padding: const EdgeInsets.fromLTRB(16, 2, 16, 88),
+                    padding: EdgeInsets.fromLTRB(
+                      16,
+                      2,
+                      16,
+                      c.isSelectionMode ? 120 : 88,
+                    ),
                     itemCount: items.length,
                     itemBuilder: (BuildContext context, int index) {
                       final sub = items[index];
+                      final isSelected = c.selectedSubscriptionIds.contains(
+                        sub.id,
+                      );
                       return Padding(
                         padding: const EdgeInsets.only(bottom: 10),
                         child: SubscriptionCard(
                           subscription: sub,
                           controller: c,
-                          onTap: () => unawaited(
-                            showModalBottomSheet<void>(
-                              context: context,
-                              isScrollControlled: true,
-                              useSafeArea: true,
-                              showDragHandle: true,
-                              builder: (_) => SubscriptionDetailSheet(
-                                subscription: sub,
-                                controller: c,
+                          selectionMode: c.isSelectionMode,
+                          selected: isSelected,
+                          onLongPress: () =>
+                              c.toggleSubscriptionSelection(sub.id),
+                          onTap: () {
+                            if (c.isSelectionMode) {
+                              c.toggleSubscriptionSelection(sub.id);
+                              return;
+                            }
+                            unawaited(
+                              showModalBottomSheet<void>(
+                                context: context,
+                                isScrollControlled: true,
+                                useSafeArea: true,
+                                showDragHandle: true,
+                                builder: (_) => SubscriptionDetailSheet(
+                                  subscription: sub,
+                                  controller: c,
+                                ),
                               ),
-                            ),
-                          ),
+                            );
+                          },
                         ),
                       );
                     },
                   ),
           ),
+          if (c.isSelectionMode)
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+              decoration: BoxDecoration(
+                color: w.headerBackground,
+                border: Border(top: BorderSide(color: w.boxBorder)),
+              ),
+              child: SafeArea(
+                top: false,
+                child: Wrap(
+                  spacing: 6,
+                  runSpacing: 6,
+                  alignment: WrapAlignment.spaceBetween,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: <Widget>[
+                    Text(
+                      l.selectedCountLabel(c.selectedSubscriptionIds.length),
+                      style: TextStyle(
+                        color: w.text,
+                        fontWeight: FontWeight.w700,
+                        fontSize: 13,
+                      ),
+                    ),
+                    Wrap(
+                      spacing: 4,
+                      runSpacing: 4,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: <Widget>[
+                        TextButton(
+                          style: TextButton.styleFrom(
+                            padding: const EdgeInsets.symmetric(horizontal: 8),
+                            minimumSize: const Size(0, 34),
+                          ),
+                          onPressed: c.selectAllFiltered,
+                          child: Text(l.selectAllButton),
+                        ),
+                        TextButton(
+                          style: TextButton.styleFrom(
+                            padding: const EdgeInsets.symmetric(horizontal: 8),
+                            minimumSize: const Size(0, 34),
+                          ),
+                          onPressed: c.clearSelection,
+                          child: Text(l.cancelButton),
+                        ),
+                        FilledButton(
+                          style: FilledButton.styleFrom(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 12,
+                              vertical: 8,
+                            ),
+                            minimumSize: const Size(0, 34),
+                          ),
+                          onPressed:
+                              c.selectedSubscriptionIds.isEmpty || c.isMutating
+                              ? null
+                              : () => unawaited(_openBulkActionsSheet()),
+                          child: Text(l.bulkActionsButton),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            ),
         ],
       ),
     );

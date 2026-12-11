@@ -11,12 +11,28 @@ class SubscriptionCard extends StatelessWidget {
     required this.subscription,
     required this.controller,
     required this.onTap,
+    this.onLongPress,
+    this.selectionMode = false,
+    this.selected = false,
     super.key,
   });
 
   final WallosSubscription subscription;
   final WallosController controller;
   final VoidCallback onTap;
+  final VoidCallback? onLongPress;
+  final bool selectionMode;
+  final bool selected;
+
+  Color? _parseFolderColor(String? raw) {
+    if (raw == null) return null;
+    final clean = raw.trim().replaceFirst('#', '');
+    if (clean.length == 6) {
+      final v = int.tryParse('FF$clean', radix: 16);
+      if (v != null) return Color(v);
+    }
+    return null;
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -28,6 +44,10 @@ class SubscriptionCard extends StatelessWidget {
     final currenciesById = controller.currenciesById;
     final currency = currenciesById[subscription.currencyId];
     final mainCurrency = controller.mainCurrency;
+    final folder = subscription.folderId != null
+        ? controller.foldersById[subscription.folderId!]
+        : null;
+    final folderColor = _parseFolderColor(folder?.color);
 
     final displayPrice = settings.monthlyPrice
         ? subscription.monthlyEquivalentPrice(
@@ -57,17 +77,43 @@ class SubscriptionCard extends StatelessWidget {
         : 0.0;
     final isPaid = subscription.isPaidThisCycle(now);
 
+    String? dueTag;
+    Color dueColor = w.textMuted;
+    if (!subscription.inactive && subscription.nextPayment != null) {
+      final today = DateTime(now.year, now.month, now.day);
+      final next = DateTime(
+        subscription.nextPayment!.year,
+        subscription.nextPayment!.month,
+        subscription.nextPayment!.day,
+      );
+      final diff = next.difference(today).inDays;
+      if (diff < 0 && !subscription.isOneTime && !isPaid) {
+        dueTag = l.dueOverdueDays(-diff);
+        dueColor = w.error;
+      } else if (diff == 0) {
+        dueTag = l.dueToday;
+        dueColor = w.main;
+      } else if (diff > 0 && diff <= 7) {
+        dueTag = l.dueInDays(diff);
+        dueColor = w.main;
+      }
+    }
+
     return Opacity(
       opacity: subscription.inactive ? 0.58 : 1.0,
       child: Material(
-        color: w.boxBackground,
+        color: selected ? w.main.withValues(alpha: 0.08) : w.boxBackground,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(16),
-          side: BorderSide(color: w.boxBorder),
+          side: BorderSide(
+            color: selected ? w.main : w.boxBorder,
+            width: selected ? 1.6 : 1,
+          ),
         ),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
           onTap: onTap,
+          onLongPress: onLongPress,
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: <Widget>[
@@ -78,6 +124,16 @@ class SubscriptionCard extends StatelessWidget {
                 ),
                 child: Row(
                   children: <Widget>[
+                    if (selectionMode) ...<Widget>[
+                      Icon(
+                        selected
+                            ? Icons.check_circle
+                            : Icons.radio_button_unchecked,
+                        color: selected ? w.main : w.textMuted,
+                        size: 22,
+                      ),
+                      const SizedBox(width: 10),
+                    ],
                     SubscriptionLogo(
                       name: subscription.name,
                       logoUrl: subscription.resolvedLogoUrl(baseUrl),
@@ -90,6 +146,17 @@ class SubscriptionCard extends StatelessWidget {
                         children: <Widget>[
                           Row(
                             children: <Widget>[
+                              if (folderColor != null) ...<Widget>[
+                                Container(
+                                  width: 8,
+                                  height: 8,
+                                  decoration: BoxDecoration(
+                                    color: folderColor,
+                                    shape: BoxShape.circle,
+                                  ),
+                                ),
+                                const SizedBox(width: 6),
+                              ],
                               Flexible(
                                 child: Text(
                                   subscription.name,
@@ -131,28 +198,41 @@ class SubscriptionCard extends StatelessWidget {
                             runSpacing: 2,
                             crossAxisAlignment: WrapCrossAlignment.center,
                             children: <Widget>[
-                              Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: <Widget>[
-                                  Icon(
-                                    subscription.isOneTime
-                                        ? Icons.receipt_long_outlined
-                                        : (subscription.autoRenew
-                                              ? Icons.autorenew
-                                              : Icons.pan_tool_alt_outlined),
-                                    size: 13,
-                                    color: w.textMuted,
-                                  ),
-                                  const SizedBox(width: 3),
-                                  Text(
-                                    subscription.billingCycleLabel(lang: lang),
-                                    style: TextStyle(
-                                      color: w.textMuted,
-                                      fontSize: 12,
-                                      fontWeight: FontWeight.w500,
+                              Text.rich(
+                                TextSpan(
+                                  children: <InlineSpan>[
+                                    WidgetSpan(
+                                      alignment: PlaceholderAlignment.middle,
+                                      child: Padding(
+                                        padding: const EdgeInsets.only(
+                                          right: 3,
+                                        ),
+                                        child: Icon(
+                                          subscription.isOneTime
+                                              ? Icons.receipt_long_outlined
+                                              : (subscription.autoRenew
+                                                    ? Icons.autorenew
+                                                    : Icons
+                                                          .pan_tool_alt_outlined),
+                                          size: 13,
+                                          color: w.textMuted,
+                                        ),
+                                      ),
                                     ),
-                                  ),
-                                ],
+                                    TextSpan(
+                                      text: subscription.billingCycleLabel(
+                                        lang: lang,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  color: w.textMuted,
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w500,
+                                ),
                               ),
                               Text(
                                 formatWallosDate(
@@ -164,6 +244,15 @@ class SubscriptionCard extends StatelessWidget {
                                   fontSize: 12,
                                 ),
                               ),
+                              if (dueTag != null)
+                                Text(
+                                  dueTag,
+                                  style: TextStyle(
+                                    color: dueColor,
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
                             ],
                           ),
                         ],
@@ -171,7 +260,7 @@ class SubscriptionCard extends StatelessWidget {
                     ),
                     const SizedBox(width: 10),
                     ConstrainedBox(
-                      constraints: const BoxConstraints(maxWidth: 118),
+                      constraints: const BoxConstraints(maxWidth: 116),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.end,
                         children: <Widget>[

@@ -28,10 +28,20 @@ class SubscriptionDetailSheet extends StatelessWidget {
     final currency = controller.currenciesById[subscription.currencyId];
     final baseUrl = controller.serverConfig?.baseUrl ?? '';
     final now = DateTime.now();
+    final isPaid = subscription.isPaidThisCycle(now);
     final canMarkPaid =
+        !subscription.isOneTime && !subscription.inactive && !isPaid;
+    final canUnmarkPaid = !subscription.isOneTime && isPaid;
+    final canRenew =
         !subscription.isOneTime &&
         !subscription.inactive &&
-        !subscription.isPaidThisCycle(now);
+        !subscription.autoRenew;
+    final folder = subscription.folderId != null
+        ? controller.foldersById[subscription.folderId!]
+        : null;
+    final replacementSub = subscription.replacementSubscriptionId != null
+        ? controller.subscriptionsById[subscription.replacementSubscriptionId!]
+        : null;
 
     return SafeArea(
       child: Padding(
@@ -100,6 +110,14 @@ class SubscriptionDetailSheet extends StatelessWidget {
                         lang: lang,
                       ),
                     ),
+                    if (subscription.cancellationDate != null)
+                      _DetailRow(
+                        label: l.cancellationDateButton(''),
+                        value: formatWallosDate(
+                          subscription.cancellationDate,
+                          lang: lang,
+                        ),
+                      ),
                     _DetailRow(
                       label: l.stateLabel,
                       value: subscription.inactive
@@ -108,6 +126,8 @@ class SubscriptionDetailSheet extends StatelessWidget {
                                 ? l.autoRenewLabel
                                 : l.manualRenewStatus),
                     ),
+                    if (folder != null)
+                      _DetailRow(label: l.folderLabel, value: folder.name),
                     if (subscription.categoryNames.isNotEmpty ||
                         subscription.categoryName.isNotEmpty)
                       _DetailRow(
@@ -128,6 +148,11 @@ class SubscriptionDetailSheet extends StatelessWidget {
                         value: subscription.payerUserNames.isNotEmpty
                             ? subscription.payerUserNames.join(', ')
                             : subscription.payerUserName,
+                      ),
+                    if (replacementSub != null)
+                      _DetailRow(
+                        label: l.replacementSubLabel,
+                        value: replacementSub.name,
                       ),
                     if (subscription.notify)
                       _DetailRow(
@@ -191,6 +216,31 @@ class SubscriptionDetailSheet extends StatelessWidget {
                   label: Text(l.markPaidButton),
                 ),
                 const SizedBox(height: 8),
+              ] else if (canUnmarkPaid) ...<Widget>[
+                OutlinedButton.icon(
+                  onPressed: controller.isMutating
+                      ? null
+                      : () async {
+                          Navigator.of(context).pop();
+                          await controller.unmarkPaid(subscription.id);
+                        },
+                  icon: const Icon(Icons.remove_done_outlined, size: 18),
+                  label: Text(l.unmarkPaidButton),
+                ),
+                const SizedBox(height: 8),
+              ],
+              if (canRenew) ...<Widget>[
+                OutlinedButton.icon(
+                  onPressed: controller.isMutating
+                      ? null
+                      : () async {
+                          Navigator.of(context).pop();
+                          await controller.renewSubscription(subscription.id);
+                        },
+                  icon: const Icon(Icons.update, size: 18),
+                  label: Text(l.renewButton),
+                ),
+                const SizedBox(height: 8),
               ],
               Wrap(
                 spacing: 8,
@@ -235,10 +285,36 @@ class SubscriptionDetailSheet extends StatelessWidget {
                     onPressed: controller.isMutating
                         ? null
                         : () async {
-                            Navigator.of(context).pop();
-                            await controller.deleteSubscription(
-                              subscription.id,
+                            final confirmed = await showDialog<bool>(
+                              context: context,
+                              builder: (BuildContext dlgCtx) => AlertDialog(
+                                title: Text(l.confirmDeleteTitle),
+                                content: Text(
+                                  l.confirmDeleteMessage(subscription.name),
+                                ),
+                                actions: <Widget>[
+                                  TextButton(
+                                    onPressed: () =>
+                                        Navigator.of(dlgCtx).pop(false),
+                                    child: Text(l.cancelButton),
+                                  ),
+                                  FilledButton(
+                                    style: FilledButton.styleFrom(
+                                      backgroundColor: w.error,
+                                    ),
+                                    onPressed: () =>
+                                        Navigator.of(dlgCtx).pop(true),
+                                    child: Text(l.deleteButton),
+                                  ),
+                                ],
+                              ),
                             );
+                            if (confirmed == true && context.mounted) {
+                              Navigator.of(context).pop();
+                              await controller.deleteSubscription(
+                                subscription.id,
+                              );
+                            }
                           },
                     icon: const Icon(Icons.delete_outline, size: 18),
                     label: Text(l.deleteButton),

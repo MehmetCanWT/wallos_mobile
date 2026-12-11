@@ -4,16 +4,19 @@ import 'package:material_ui/material_ui.dart';
 import 'package:wallos_mobile/core/l10n/app_strings.dart';
 import 'package:wallos_mobile/core/theme/wallos_theme.dart';
 import 'package:wallos_mobile/features/wallos/data/icon_search_service.dart';
+import 'package:wallos_mobile/features/wallos/data/wallos_controller.dart';
 
 class IconSearchSheet extends StatefulWidget {
   const IconSearchSheet({
     required this.service,
+    this.controller,
     this.initialQuery = '',
     this.initialSource = IconSearchSource.all,
     super.key,
   });
 
   final WallosIconSearchService service;
+  final WallosController? controller;
   final String initialQuery;
   final IconSearchSource initialSource;
 
@@ -21,9 +24,11 @@ class IconSearchSheet extends StatefulWidget {
   State<IconSearchSheet> createState() => _IconSearchSheetState();
 }
 
+enum _SheetIconSource { all, selfhst, dashboardIcons, web, google }
+
 class _IconSearchSheetState extends State<IconSearchSheet> {
   late final TextEditingController _queryCtrl;
-  late IconSearchSource _source;
+  late _SheetIconSource _source;
   List<WallosIconCandidate> _results = const <WallosIconCandidate>[];
   bool _loading = false;
   bool _searched = false;
@@ -32,7 +37,11 @@ class _IconSearchSheetState extends State<IconSearchSheet> {
   void initState() {
     super.initState();
     _queryCtrl = TextEditingController(text: widget.initialQuery);
-    _source = widget.initialSource;
+    _source = switch (widget.initialSource) {
+      IconSearchSource.selfhst => _SheetIconSource.selfhst,
+      IconSearchSource.dashboardIcons => _SheetIconSource.dashboardIcons,
+      IconSearchSource.all => _SheetIconSource.all,
+    };
     if (widget.initialQuery.trim().isNotEmpty) {
       unawaited(_runSearch());
     }
@@ -51,7 +60,32 @@ class _IconSearchSheetState extends State<IconSearchSheet> {
       _loading = true;
       _searched = true;
     });
-    final found = await widget.service.search(q, source: _source);
+
+    List<WallosIconCandidate> found = const <WallosIconCandidate>[];
+    try {
+      if (_source == _SheetIconSource.web && widget.controller != null) {
+        found = await widget.controller!.searchServerLogos(
+          query: q,
+          source: 'web',
+        );
+      } else if (_source == _SheetIconSource.google &&
+          widget.controller != null) {
+        found = await widget.controller!.searchServerLogos(
+          query: q,
+          source: 'google',
+        );
+      } else {
+        final svcSource = switch (_source) {
+          _SheetIconSource.selfhst => IconSearchSource.selfhst,
+          _SheetIconSource.dashboardIcons => IconSearchSource.dashboardIcons,
+          _ => IconSearchSource.all,
+        };
+        found = await widget.service.search(q, source: svcSource);
+      }
+    } catch (_) {
+      found = const <WallosIconCandidate>[];
+    }
+
     if (!mounted) return;
     setState(() {
       _results = found;
@@ -63,6 +97,9 @@ class _IconSearchSheetState extends State<IconSearchSheet> {
   Widget build(BuildContext context) {
     final w = context.wallos;
     final l = context.l10n;
+    final hasServer = widget.controller != null;
+    final hasGoogle = widget.controller?.googleLogoSearchConfigured ?? false;
+
     return SafeArea(
       child: ConstrainedBox(
         constraints: BoxConstraints(
@@ -120,9 +157,9 @@ class _IconSearchSheetState extends State<IconSearchSheet> {
                 children: <Widget>[
                   ChoiceChip(
                     label: Text(l.all),
-                    selected: _source == IconSearchSource.all,
+                    selected: _source == _SheetIconSource.all,
                     onSelected: (_) {
-                      setState(() => _source = IconSearchSource.all);
+                      setState(() => _source = _SheetIconSource.all);
                       if (_queryCtrl.text.trim().isNotEmpty) {
                         unawaited(_runSearch());
                       }
@@ -130,9 +167,9 @@ class _IconSearchSheetState extends State<IconSearchSheet> {
                   ),
                   ChoiceChip(
                     label: const Text('selfh.st'),
-                    selected: _source == IconSearchSource.selfhst,
+                    selected: _source == _SheetIconSource.selfhst,
                     onSelected: (_) {
-                      setState(() => _source = IconSearchSource.selfhst);
+                      setState(() => _source = _SheetIconSource.selfhst);
                       if (_queryCtrl.text.trim().isNotEmpty) {
                         unawaited(_runSearch());
                       }
@@ -140,14 +177,36 @@ class _IconSearchSheetState extends State<IconSearchSheet> {
                   ),
                   ChoiceChip(
                     label: const Text('Dashboard Icons'),
-                    selected: _source == IconSearchSource.dashboardIcons,
+                    selected: _source == _SheetIconSource.dashboardIcons,
                     onSelected: (_) {
-                      setState(() => _source = IconSearchSource.dashboardIcons);
+                      setState(() => _source = _SheetIconSource.dashboardIcons);
                       if (_queryCtrl.text.trim().isNotEmpty) {
                         unawaited(_runSearch());
                       }
                     },
                   ),
+                  if (hasServer)
+                    ChoiceChip(
+                      label: const Text('Web (DDG/Brave)'),
+                      selected: _source == _SheetIconSource.web,
+                      onSelected: (_) {
+                        setState(() => _source = _SheetIconSource.web);
+                        if (_queryCtrl.text.trim().isNotEmpty) {
+                          unawaited(_runSearch());
+                        }
+                      },
+                    ),
+                  if (hasGoogle)
+                    ChoiceChip(
+                      label: const Text('Google (SerpAPI)'),
+                      selected: _source == _SheetIconSource.google,
+                      onSelected: (_) {
+                        setState(() => _source = _SheetIconSource.google);
+                        if (_queryCtrl.text.trim().isNotEmpty) {
+                          unawaited(_runSearch());
+                        }
+                      },
+                    ),
                 ],
               ),
               const SizedBox(height: 12),

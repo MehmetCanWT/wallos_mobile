@@ -43,9 +43,12 @@ class _SubscriptionFormSheetState extends State<SubscriptionFormSheet> {
   late bool _autoRenew;
   late bool _inactive;
   late bool _notify;
-  int? _categoryId;
+  bool _removeLogo = false;
+  final List<int> _selectedCategoryIds = <int>[];
+  final List<int> _selectedPayerIds = <int>[];
   int? _paymentMethodId;
-  int? _payerUserId;
+  int? _folderId;
+  int? _replacementId;
   String? _submitError;
   bool _saving = false;
 
@@ -81,15 +84,28 @@ class _SubscriptionFormSheetState extends State<SubscriptionFormSheet> {
     _autoRenew = ex?.autoRenew ?? true;
     _inactive = ex?.inactive ?? false;
     _notify = ex?.notify ?? false;
-    _categoryId = (ex?.categoryId ?? 0) > 0
-        ? ex!.categoryId
-        : (c.categories.isNotEmpty ? c.categories.first.id : null);
+    _folderId = ex?.folderId;
+    _replacementId = ex?.replacementSubscriptionId;
+
+    if (ex != null && ex.categoryIds.isNotEmpty) {
+      _selectedCategoryIds.addAll(ex.categoryIds);
+    } else if ((ex?.categoryId ?? 0) > 0) {
+      _selectedCategoryIds.add(ex!.categoryId);
+    } else if (c.categories.isNotEmpty) {
+      _selectedCategoryIds.add(c.categories.first.id);
+    }
+
     _paymentMethodId = (ex?.paymentMethodId ?? 0) > 0
         ? ex!.paymentMethodId
         : (c.paymentMethods.isNotEmpty ? c.paymentMethods.first.id : null);
-    _payerUserId = (ex?.payerUserId ?? 0) > 0
-        ? ex!.payerUserId
-        : (c.household.isNotEmpty ? c.household.first.id : null);
+
+    if (ex != null && ex.payerUserIds.isNotEmpty) {
+      _selectedPayerIds.addAll(ex.payerUserIds);
+    } else if ((ex?.payerUserId ?? 0) > 0) {
+      _selectedPayerIds.add(ex!.payerUserId);
+    } else if (c.household.isNotEmpty) {
+      _selectedPayerIds.add(c.household.first.id);
+    }
   }
 
   @override
@@ -153,12 +169,16 @@ class _SubscriptionFormSheetState extends State<SubscriptionFormSheet> {
       showDragHandle: true,
       builder: (_) => IconSearchSheet(
         service: widget.controller.iconSearchService,
+        controller: widget.controller,
         initialQuery: initialQuery,
         initialSource: widget.controller.preferredIconSource,
       ),
     );
     if (pickedUrl != null && pickedUrl.isNotEmpty && mounted) {
-      setState(() => _logoUrlCtrl.text = pickedUrl);
+      setState(() {
+        _logoUrlCtrl.text = pickedUrl;
+        _removeLogo = false;
+      });
     }
   }
 
@@ -188,14 +208,24 @@ class _SubscriptionFormSheetState extends State<SubscriptionFormSheet> {
             : null,
         autoRenew: _cycle == 5 ? false : _autoRenew,
         paymentMethodId: _paymentMethodId,
-        payerUserId: _payerUserId,
-        categoryId: _categoryId,
+        payerUserId: _selectedPayerIds.isNotEmpty
+            ? _selectedPayerIds.first
+            : null,
+        payerUserIds: List<int>.from(_selectedPayerIds),
+        categoryId: _selectedCategoryIds.isNotEmpty
+            ? _selectedCategoryIds.first
+            : null,
+        categoryIds: List<int>.from(_selectedCategoryIds),
+        folderId: _folderId,
+        includeFolderId: widget.existing != null,
+        replacementSubscriptionId: _inactive ? _replacementId : null,
         notes: _notesCtrl.text,
         url: _urlCtrl.text,
         notify: _notify,
         notifyDaysBefore: notifyDays,
         inactive: _inactive,
         logoUrl: _logoUrlCtrl.text,
+        removeLogo: _removeLogo,
       );
 
       if (widget.existing == null) {
@@ -225,6 +255,11 @@ class _SubscriptionFormSheetState extends State<SubscriptionFormSheet> {
     final c = widget.controller;
     final lang = c.languageCode;
     final isEdit = widget.existing != null;
+    final replacementCandidates = c.subscriptions
+        .where(
+          (WallosSubscription s) => s.id != widget.existing?.id && !s.inactive,
+        )
+        .toList();
 
     return SafeArea(
       top: false,
@@ -491,27 +526,60 @@ class _SubscriptionFormSheetState extends State<SubscriptionFormSheet> {
                       ],
                     ],
                   ),
-                  if (c.categories.isNotEmpty) ...<Widget>[
+                  if (c.folders.isNotEmpty) ...<Widget>[
                     const SizedBox(height: 12),
-                    DropdownButtonFormField<int>(
+                    DropdownButtonFormField<int?>(
                       isExpanded: true,
                       initialValue:
-                          c.categories.any(
-                            (WallosCategory item) => item.id == _categoryId,
-                          )
-                          ? _categoryId
+                          c.folders.any((WallosFolder f) => f.id == _folderId)
+                          ? _folderId
                           : null,
-                      decoration: InputDecoration(labelText: l.categoryLabel),
-                      items: c.categories
-                          .map(
-                            (WallosCategory cat) => DropdownMenuItem<int>(
-                              value: cat.id,
-                              child: Text(cat.name),
-                            ),
-                          )
-                          .toList(),
-                      onChanged: (int? val) =>
-                          setState(() => _categoryId = val),
+                      decoration: InputDecoration(labelText: l.folderLabel),
+                      items: <DropdownMenuItem<int?>>[
+                        DropdownMenuItem<int?>(
+                          value: null,
+                          child: Text(l.noFolderOption),
+                        ),
+                        ...c.folders.map(
+                          (WallosFolder f) => DropdownMenuItem<int?>(
+                            value: f.id,
+                            child: Text(f.name),
+                          ),
+                        ),
+                      ],
+                      onChanged: (int? val) => setState(() => _folderId = val),
+                    ),
+                  ],
+                  if (c.categories.isNotEmpty) ...<Widget>[
+                    const SizedBox(height: 12),
+                    Text(
+                      l.categoriesMultiHint,
+                      style: TextStyle(
+                        color: w.textMuted,
+                        fontSize: 12,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                    Wrap(
+                      spacing: 6,
+                      runSpacing: 6,
+                      children: c.categories.map((WallosCategory cat) {
+                        final selected = _selectedCategoryIds.contains(cat.id);
+                        return FilterChip(
+                          label: Text(cat.name),
+                          selected: selected,
+                          onSelected: (bool on) {
+                            setState(() {
+                              if (on) {
+                                _selectedCategoryIds.add(cat.id);
+                              } else if (_selectedCategoryIds.length > 1) {
+                                _selectedCategoryIds.remove(cat.id);
+                              }
+                            });
+                          },
+                        );
+                      }).toList(),
                     ),
                   ],
                   if (c.paymentMethods.isNotEmpty) ...<Widget>[
@@ -542,26 +610,34 @@ class _SubscriptionFormSheetState extends State<SubscriptionFormSheet> {
                   ],
                   if (c.household.isNotEmpty) ...<Widget>[
                     const SizedBox(height: 12),
-                    DropdownButtonFormField<int>(
-                      isExpanded: true,
-                      initialValue:
-                          c.household.any(
-                            (WallosHouseholdMember item) =>
-                                item.id == _payerUserId,
-                          )
-                          ? _payerUserId
-                          : null,
-                      decoration: InputDecoration(labelText: l.payerLabel),
-                      items: c.household
-                          .map(
-                            (WallosHouseholdMember m) => DropdownMenuItem<int>(
-                              value: m.id,
-                              child: Text(m.name),
-                            ),
-                          )
-                          .toList(),
-                      onChanged: (int? val) =>
-                          setState(() => _payerUserId = val),
+                    Text(
+                      l.payersMultiHint,
+                      style: TextStyle(
+                        color: w.textMuted,
+                        fontSize: 12,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                    Wrap(
+                      spacing: 6,
+                      runSpacing: 6,
+                      children: c.household.map((WallosHouseholdMember m) {
+                        final selected = _selectedPayerIds.contains(m.id);
+                        return FilterChip(
+                          label: Text(m.name),
+                          selected: selected,
+                          onSelected: (bool on) {
+                            setState(() {
+                              if (on) {
+                                _selectedPayerIds.add(m.id);
+                              } else if (_selectedPayerIds.length > 1) {
+                                _selectedPayerIds.remove(m.id);
+                              }
+                            });
+                          },
+                        );
+                      }).toList(),
                     ),
                   ],
                   const SizedBox(height: 12),
@@ -580,11 +656,13 @@ class _SubscriptionFormSheetState extends State<SubscriptionFormSheet> {
                         name: _nameCtrl.text.trim().isEmpty
                             ? 'W'
                             : _nameCtrl.text.trim(),
-                        logoUrl: _logoUrlCtrl.text.trim().isNotEmpty
-                            ? _logoUrlCtrl.text.trim()
-                            : widget.existing?.resolvedLogoUrl(
-                                c.serverConfig?.baseUrl ?? '',
-                              ),
+                        logoUrl: _removeLogo
+                            ? null
+                            : (_logoUrlCtrl.text.trim().isNotEmpty
+                                  ? _logoUrlCtrl.text.trim()
+                                  : widget.existing?.resolvedLogoUrl(
+                                      c.serverConfig?.baseUrl ?? '',
+                                    )),
                         size: 46,
                         square: c.settings.squareIcons,
                       ),
@@ -592,7 +670,7 @@ class _SubscriptionFormSheetState extends State<SubscriptionFormSheet> {
                       Expanded(
                         child: TextFormField(
                           controller: _logoUrlCtrl,
-                          onChanged: (_) => setState(() {}),
+                          onChanged: (_) => setState(() => _removeLogo = false),
                           decoration: InputDecoration(
                             labelText: l.logoUrlOptionalLabel,
                             hintText: 'https://.../logo.png',
@@ -607,6 +685,23 @@ class _SubscriptionFormSheetState extends State<SubscriptionFormSheet> {
                       ),
                     ],
                   ),
+                  if (isEdit &&
+                      widget.existing!.logo.isNotEmpty &&
+                      _logoUrlCtrl.text.trim().isEmpty) ...<Widget>[
+                    const SizedBox(height: 6),
+                    Align(
+                      alignment: Alignment.centerRight,
+                      child: TextButton.icon(
+                        onPressed: () =>
+                            setState(() => _removeLogo = !_removeLogo),
+                        icon: Icon(
+                          _removeLogo ? Icons.undo : Icons.delete_outline,
+                          size: 16,
+                        ),
+                        label: Text(l.removeLogoButton),
+                      ),
+                    ),
+                  ],
                   const SizedBox(height: 12),
                   TextFormField(
                     controller: _notesCtrl,
@@ -628,6 +723,37 @@ class _SubscriptionFormSheetState extends State<SubscriptionFormSheet> {
                     value: _inactive,
                     onChanged: (bool v) => setState(() => _inactive = v),
                   ),
+                  if (_inactive &&
+                      replacementCandidates.isNotEmpty) ...<Widget>[
+                    const SizedBox(height: 6),
+                    DropdownButtonFormField<int?>(
+                      isExpanded: true,
+                      initialValue:
+                          replacementCandidates.any(
+                            (WallosSubscription s) => s.id == _replacementId,
+                          )
+                          ? _replacementId
+                          : null,
+                      decoration: InputDecoration(
+                        labelText: l.replacementSubLabel,
+                      ),
+                      items: <DropdownMenuItem<int?>>[
+                        DropdownMenuItem<int?>(
+                          value: null,
+                          child: Text(l.noneOption),
+                        ),
+                        ...replacementCandidates.map(
+                          (WallosSubscription s) => DropdownMenuItem<int?>(
+                            value: s.id,
+                            child: Text(s.name),
+                          ),
+                        ),
+                      ],
+                      onChanged: (int? val) =>
+                          setState(() => _replacementId = val),
+                    ),
+                    const SizedBox(height: 8),
+                  ],
                   SwitchListTile.adaptive(
                     contentPadding: EdgeInsets.zero,
                     title: Text(l.paymentNotificationSwitch),

@@ -1,3 +1,6 @@
+import 'dart:async';
+import 'dart:math' as math;
+
 import 'package:fl_chart/fl_chart.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:wallos_mobile/core/l10n/app_strings.dart';
@@ -41,6 +44,8 @@ class StatsTab extends StatelessWidget {
     final manualCount = active
         .where((WallosSubscription s) => !s.autoRenew && !s.isOneTime)
         .length;
+    final budget = c.user?.budget ?? 0;
+    final budgetRemaining = budget - totalMonthly;
 
     WallosSubscription? mostExpensive;
     WallosSubscription? cheapest;
@@ -98,6 +103,13 @@ class StatsTab extends StatelessWidget {
       );
 
     final savingsMonthly = c.totalMonthlySavings;
+    final projections = c.projectedMonthlyTotals(months: 6);
+    final maxProjected = projections.fold<double>(
+      0,
+      (double prev, WallosMonthlyProjection p) => math.max(prev, p.total),
+    );
+    final aiRecs =
+        c.aiState?.recommendations ?? const <WallosAiRecommendation>[];
 
     return RefreshIndicator(
       onRefresh: c.refreshAll,
@@ -139,6 +151,15 @@ class StatsTab extends StatelessWidget {
                 value: formatCurrencyAmount(avgCost, mainCur, lang: lang),
               ),
               _KpiCard(label: l.manualRenewalsLabel, value: '$manualCount'),
+              if (budget > 0)
+                _KpiCard(
+                  label: l.budgetRemainingCardLabel,
+                  value: formatCurrencyAmount(
+                    budgetRemaining,
+                    mainCur,
+                    lang: lang,
+                  ),
+                ),
               if (mostExpensive != null)
                 _KpiCard(
                   label: l.mostExpensiveLabel(mostExpensive.name),
@@ -159,6 +180,106 @@ class StatsTab extends StatelessWidget {
                 ),
             ],
           ),
+          if (maxProjected > 0) ...<Widget>[
+            const SizedBox(height: 18),
+            Card(
+              child: Padding(
+                padding: const EdgeInsets.all(16),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: <Widget>[
+                    Text(
+                      l.sixMonthProjectionTitle,
+                      style: TextStyle(
+                        color: w.text,
+                        fontWeight: FontWeight.w800,
+                        fontSize: 15,
+                      ),
+                    ),
+                    const SizedBox(height: 14),
+                    SizedBox(
+                      height: 165,
+                      child: BarChart(
+                        BarChartData(
+                          maxY: maxProjected * 1.2,
+                          gridData: FlGridData(
+                            show: true,
+                            drawVerticalLine: false,
+                            getDrawingHorizontalLine: (_) =>
+                                FlLine(color: w.boxBorder, strokeWidth: 1),
+                          ),
+                          borderData: FlBorderData(show: false),
+                          titlesData: FlTitlesData(
+                            topTitles: const AxisTitles(
+                              sideTitles: SideTitles(showTitles: false),
+                            ),
+                            rightTitles: const AxisTitles(
+                              sideTitles: SideTitles(showTitles: false),
+                            ),
+                            leftTitles: const AxisTitles(
+                              sideTitles: SideTitles(showTitles: false),
+                            ),
+                            bottomTitles: AxisTitles(
+                              sideTitles: SideTitles(
+                                showTitles: true,
+                                getTitlesWidget:
+                                    (double value, TitleMeta meta) {
+                                      final idx = value.toInt();
+                                      if (idx < 0 ||
+                                          idx >= projections.length) {
+                                        return const SizedBox.shrink();
+                                      }
+                                      final p = projections[idx];
+                                      final label = formatMonthYear(
+                                        p.year,
+                                        p.month,
+                                        lang: lang,
+                                      ).split(' ').first;
+                                      return Padding(
+                                        padding: const EdgeInsets.only(top: 6),
+                                        child: Text(
+                                          label.substring(
+                                            0,
+                                            math.min(3, label.length),
+                                          ),
+                                          style: TextStyle(
+                                            color: w.textMuted,
+                                            fontSize: 11,
+                                            fontWeight: FontWeight.w600,
+                                          ),
+                                        ),
+                                      );
+                                    },
+                              ),
+                            ),
+                          ),
+                          barGroups: List<BarChartGroupData>.generate(
+                            projections.length,
+                            (int idx) {
+                              final p = projections[idx];
+                              return BarChartGroupData(
+                                x: idx,
+                                barRods: <BarChartRodData>[
+                                  BarChartRodData(
+                                    toY: p.total,
+                                    width: 18,
+                                    borderRadius: const BorderRadius.vertical(
+                                      top: Radius.circular(6),
+                                    ),
+                                    color: w.main,
+                                  ),
+                                ],
+                              );
+                            },
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ],
           const SizedBox(height: 18),
           if (sortedCats.isNotEmpty && totalMonthly > 0) ...<Widget>[
             _BreakdownCard(
@@ -220,7 +341,7 @@ class StatsTab extends StatelessWidget {
             ),
             const SizedBox(height: 14),
           ],
-          if (inactive.isNotEmpty)
+          if (inactive.isNotEmpty) ...<Widget>[
             Card(
               child: Padding(
                 padding: const EdgeInsets.all(16),
@@ -253,6 +374,73 @@ class StatsTab extends StatelessWidget {
                         color: w.success,
                         fontWeight: FontWeight.w700,
                         fontSize: 14,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            const SizedBox(height: 14),
+          ],
+          if (aiRecs.isNotEmpty)
+            Card(
+              child: Padding(
+                padding: const EdgeInsets.all(16),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: <Widget>[
+                    Text(
+                      l.aiRecommendationsTitle,
+                      style: TextStyle(
+                        color: w.text,
+                        fontWeight: FontWeight.w800,
+                        fontSize: 15,
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+                    ...aiRecs.map(
+                      (WallosAiRecommendation rec) => Padding(
+                        padding: const EdgeInsets.only(bottom: 10),
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: <Widget>[
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: <Widget>[
+                                  Text(
+                                    rec.title,
+                                    style: TextStyle(
+                                      color: w.text,
+                                      fontWeight: FontWeight.w700,
+                                      fontSize: 13,
+                                    ),
+                                  ),
+                                  if (rec.description.isNotEmpty)
+                                    Text(
+                                      rec.description,
+                                      style: TextStyle(
+                                        color: w.textMuted,
+                                        fontSize: 12,
+                                      ),
+                                    ),
+                                ],
+                              ),
+                            ),
+                            IconButton(
+                              onPressed: c.isMutating
+                                  ? null
+                                  : () => unawaited(
+                                      c.deleteAiRecommendation(rec.id),
+                                    ),
+                              icon: Icon(
+                                Icons.close,
+                                size: 17,
+                                color: w.textMuted,
+                              ),
+                            ),
+                          ],
+                        ),
                       ),
                     ),
                   ],

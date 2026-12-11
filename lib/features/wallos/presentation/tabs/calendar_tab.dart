@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:wallos_mobile/core/l10n/app_strings.dart';
 import 'package:wallos_mobile/core/theme/wallos_theme.dart';
@@ -49,6 +50,20 @@ class _CalendarTabState extends State<CalendarTab> {
     });
   }
 
+  Future<void> _copyIcalUrl() async {
+    final l = context.l10n;
+    final messenger = ScaffoldMessenger.of(context);
+    final url = await widget.controller.fetchCalendarFeedUrl();
+    if (!mounted) return;
+    if (url == null || url.isEmpty) {
+      messenger.showSnackBar(SnackBar(content: Text(l.icalUnavailable)));
+      return;
+    }
+    await Clipboard.setData(ClipboardData(text: url));
+    if (!mounted) return;
+    messenger.showSnackBar(SnackBar(content: Text(l.icalCopied)));
+  }
+
   @override
   Widget build(BuildContext context) {
     final w = context.wallos;
@@ -78,7 +93,8 @@ class _CalendarTabState extends State<CalendarTab> {
       for (final occ in entries) {
         monthPaymentCount++;
         monthTotal += occ.convertedAmount;
-        if (!occ.date.isBefore(todayDateOnly)) {
+        if (!occ.date.isBefore(todayDateOnly) &&
+            !occ.subscription.isPaidThisCycle(now)) {
           monthDueRemaining += occ.convertedAmount;
         }
       }
@@ -97,6 +113,8 @@ class _CalendarTabState extends State<CalendarTab> {
               Expanded(
                 child: Text(
                   formatMonthYear(_year, _month, lang: lang),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                   style: TextStyle(
                     color: w.text,
                     fontSize: 20,
@@ -104,6 +122,12 @@ class _CalendarTabState extends State<CalendarTab> {
                   ),
                 ),
               ),
+              IconButton.outlined(
+                tooltip: l.copyIcalTooltip,
+                onPressed: () => unawaited(_copyIcalUrl()),
+                icon: const Icon(Icons.rss_feed_outlined, size: 18),
+              ),
+              const SizedBox(width: 4),
               OutlinedButton(
                 onPressed: _goToday,
                 style: OutlinedButton.styleFrom(
@@ -114,7 +138,7 @@ class _CalendarTabState extends State<CalendarTab> {
                 ),
                 child: Text(l.today),
               ),
-              const SizedBox(width: 6),
+              const SizedBox(width: 4),
               IconButton.outlined(
                 tooltip: l.previousMonth,
                 onPressed: () => _changeMonth(-1),
@@ -180,6 +204,23 @@ class _CalendarTabState extends State<CalendarTab> {
                           now.month == _month &&
                           now.day == day;
                       final isSelected = _selectedDay == day;
+                      final dayDate = DateTime(_year, _month, day);
+                      final hasOverdue =
+                          events.isNotEmpty &&
+                          dayDate.isBefore(todayDateOnly) &&
+                          events.any(
+                            (WallosCalendarOccurrence e) =>
+                                !e.subscription.isPaidThisCycle(now),
+                          );
+                      final allPaid =
+                          events.isNotEmpty &&
+                          events.every(
+                            (WallosCalendarOccurrence e) =>
+                                e.subscription.isPaidThisCycle(now),
+                          );
+                      final badgeColor = hasOverdue
+                          ? w.error
+                          : (allPaid ? w.success : w.main);
 
                       return Material(
                         color: isSelected
@@ -220,7 +261,7 @@ class _CalendarTabState extends State<CalendarTab> {
                                       vertical: 1,
                                     ),
                                     decoration: BoxDecoration(
-                                      color: w.main,
+                                      color: badgeColor,
                                       borderRadius: BorderRadius.circular(999),
                                     ),
                                     child: Text(
@@ -268,8 +309,9 @@ class _CalendarTabState extends State<CalendarTab> {
                 ),
               )
             else
-              ...selectedEvents.map(
-                (WallosCalendarOccurrence occ) => Padding(
+              ...selectedEvents.map((WallosCalendarOccurrence occ) {
+                final isPaid = occ.subscription.isPaidThisCycle(now);
+                return Padding(
                   padding: const EdgeInsets.only(bottom: 8),
                   child: Material(
                     color: w.boxBackground,
@@ -308,14 +350,28 @@ class _CalendarTabState extends State<CalendarTab> {
                             ),
                             const SizedBox(width: 12),
                             Expanded(
-                              child: Text(
-                                occ.subscription.name,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: TextStyle(
-                                  color: w.text,
-                                  fontWeight: FontWeight.w700,
-                                ),
+                              child: Row(
+                                children: <Widget>[
+                                  Flexible(
+                                    child: Text(
+                                      occ.subscription.name,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: TextStyle(
+                                        color: w.text,
+                                        fontWeight: FontWeight.w700,
+                                      ),
+                                    ),
+                                  ),
+                                  if (isPaid) ...<Widget>[
+                                    const SizedBox(width: 6),
+                                    Icon(
+                                      Icons.check_circle,
+                                      size: 14,
+                                      color: w.success,
+                                    ),
+                                  ],
+                                ],
                               ),
                             ),
                             const SizedBox(width: 10),
@@ -335,8 +391,8 @@ class _CalendarTabState extends State<CalendarTab> {
                       ),
                     ),
                   ),
-                ),
-              ),
+                );
+              }),
           ],
           if (budget > 0 && monthTotal > budget) ...<Widget>[
             const SizedBox(height: 14),

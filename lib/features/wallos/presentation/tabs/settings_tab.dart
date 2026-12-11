@@ -6,8 +6,13 @@ import 'package:wallos_mobile/core/l10n/app_strings.dart';
 import 'package:wallos_mobile/core/theme/wallos_theme.dart';
 import 'package:wallos_mobile/core/utils/format_utils.dart';
 import 'package:wallos_mobile/features/wallos/data/icon_search_service.dart';
+import 'package:wallos_mobile/features/wallos/data/wallos_api_client.dart';
 import 'package:wallos_mobile/features/wallos/data/wallos_controller.dart';
 import 'package:wallos_mobile/features/wallos/domain/models.dart';
+import 'package:wallos_mobile/features/wallos/presentation/screens/admin_settings_screen.dart';
+import 'package:wallos_mobile/features/wallos/presentation/screens/ai_settings_screen.dart';
+import 'package:wallos_mobile/features/wallos/presentation/screens/notifications_settings_screen.dart';
+import 'package:wallos_mobile/features/wallos/presentation/screens/profile_settings_screen.dart';
 import 'package:wallos_mobile/features/wallos/presentation/widgets/icon_search_sheet.dart';
 import 'package:wallos_mobile/features/wallos/presentation/widgets/subscription_logo.dart';
 
@@ -23,14 +28,19 @@ class SettingsTab extends StatefulWidget {
 class _SettingsTabState extends State<SettingsTab> {
   final _budgetCtrl = TextEditingController();
   final _periodBudgetCtrl = TextEditingController();
+  final _secondPaydayCtrl = TextEditingController(text: '15');
   String _budgetPeriodType = 'monthly';
   DateTime? _budgetAnchorDate;
+  bool _useCustomPeriod = false;
 
   final _mainColorCtrl = TextEditingController(text: '#2563EB');
   final _accentColorCtrl = TextEditingController(text: '#93C5FD');
   final _hoverColorCtrl = TextEditingController(text: '#1D4ED8');
   final _customCssCtrl = TextEditingController();
+  final _serpApiCtrl = TextEditingController();
 
+  final _folderCtrl = TextEditingController();
+  String _folderColor = '#657ff1';
   final _categoryCtrl = TextEditingController();
   final _memberNameCtrl = TextEditingController();
   final _memberEmailCtrl = TextEditingController();
@@ -49,19 +59,32 @@ class _SettingsTabState extends State<SettingsTab> {
 
   double? _syncedBudget;
   double? _syncedPeriodBudget;
+  String? _syncedPeriodType;
   String? _syncedCustomCss;
   int? _syncedFixerProvider;
   int? _syncedMaxUsers;
   bool _syncedCustomColors = false;
 
+  static const List<String> _folderPalette = <String>[
+    '#657ff1',
+    '#16a34a',
+    '#f59e0b',
+    '#ef4444',
+    '#8b5cf6',
+    '#06b6d4',
+  ];
+
   @override
   void dispose() {
     _budgetCtrl.dispose();
     _periodBudgetCtrl.dispose();
+    _secondPaydayCtrl.dispose();
     _mainColorCtrl.dispose();
     _accentColorCtrl.dispose();
     _hoverColorCtrl.dispose();
     _customCssCtrl.dispose();
+    _serpApiCtrl.dispose();
+    _folderCtrl.dispose();
     _categoryCtrl.dispose();
     _memberNameCtrl.dispose();
     _memberEmailCtrl.dispose();
@@ -83,10 +106,21 @@ class _SettingsTabState extends State<SettingsTab> {
       _syncedBudget = userBudget;
       _budgetCtrl.text = userBudget > 0 ? userBudget.toStringAsFixed(2) : '';
     }
-    final pb = c.periodBudget?.periodBudget;
-    if (pb != null && pb != _syncedPeriodBudget) {
-      _syncedPeriodBudget = pb;
-      _periodBudgetCtrl.text = pb > 0 ? pb.toStringAsFixed(2) : '';
+    final pb = c.periodBudget;
+    if (pb != null && pb.periodBudget != _syncedPeriodBudget) {
+      _syncedPeriodBudget = pb.periodBudget;
+      _periodBudgetCtrl.text = pb.periodBudget > 0
+          ? pb.periodBudget.toStringAsFixed(2)
+          : '';
+    }
+    if (pb != null && pb.budgetPeriodType != _syncedPeriodType) {
+      _syncedPeriodType = pb.budgetPeriodType;
+      _budgetPeriodType = pb.budgetPeriodType;
+      _useCustomPeriod = pb.useCustomPeriod;
+      _secondPaydayCtrl.text = pb.budgetPeriodSecondDay.toString();
+      if (pb.budgetPeriodAnchorDate.isNotEmpty) {
+        _budgetAnchorDate = DateTime.tryParse(pb.budgetPeriodAnchorDate);
+      }
     }
     if (c.settings.customCss != _syncedCustomCss) {
       _syncedCustomCss = c.settings.customCss;
@@ -120,6 +154,15 @@ class _SettingsTabState extends State<SettingsTab> {
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg)));
   }
 
+  Color _parseHex(String hex, Color fallback) {
+    final clean = hex.trim().replaceFirst('#', '');
+    if (clean.length == 6) {
+      final parsed = int.tryParse('FF$clean', radix: 16);
+      if (parsed != null) return Color(parsed);
+    }
+    return fallback;
+  }
+
   Future<void> _pickIconForPaymentMethod() async {
     final url = await showModalBottomSheet<String>(
       context: context,
@@ -128,6 +171,7 @@ class _SettingsTabState extends State<SettingsTab> {
       showDragHandle: true,
       builder: (_) => IconSearchSheet(
         service: widget.controller.iconSearchService,
+        controller: widget.controller,
         initialQuery: _paymentNameCtrl.text.trim(),
         initialSource: widget.controller.preferredIconSource,
       ),
@@ -137,12 +181,260 @@ class _SettingsTabState extends State<SettingsTab> {
     }
   }
 
-  Future<void> _openWebSettings() async {
+  Future<void> _openWebPath(String path) async {
     final base = widget.controller.serverConfig?.baseUrl ?? '';
-    final uri = Uri.tryParse('$base/settings.php');
+    final uri = Uri.tryParse('$base$path');
     if (uri != null) {
       await launchUrl(uri, mode: LaunchMode.externalApplication);
     }
+  }
+
+  Future<void> _editCurrencyDialog(WallosCurrency cur) async {
+    final l = context.l10n;
+    final nameCtrl = TextEditingController(text: cur.name);
+    final codeCtrl = TextEditingController(text: cur.code);
+    final symCtrl = TextEditingController(text: cur.symbol);
+    final rateCtrl = TextEditingController(text: cur.rate.toString());
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (BuildContext ctx) => AlertDialog(
+        title: Text(l.editButton),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: <Widget>[
+            TextField(
+              controller: nameCtrl,
+              decoration: InputDecoration(labelText: l.currencyNameLabel),
+            ),
+            const SizedBox(height: 8),
+            TextField(
+              controller: codeCtrl,
+              decoration: InputDecoration(labelText: l.currencyCodeLabel),
+            ),
+            const SizedBox(height: 8),
+            TextField(
+              controller: symCtrl,
+              decoration: InputDecoration(labelText: l.currencySymbolLabel),
+            ),
+            const SizedBox(height: 8),
+            TextField(
+              controller: rateCtrl,
+              keyboardType: const TextInputType.numberWithOptions(
+                decimal: true,
+              ),
+              decoration: InputDecoration(labelText: l.currencyRateLabel),
+            ),
+          ],
+        ),
+        actions: <Widget>[
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: Text(l.cancelButton),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(ctx).pop(true),
+            child: Text(l.saveButton),
+          ),
+        ],
+      ),
+    );
+    if (ok == true) {
+      final rate =
+          double.tryParse(rateCtrl.text.replaceAll(',', '.').trim()) ??
+          cur.rate;
+      await widget.controller.editCurrency(
+        id: cur.id,
+        name: nameCtrl.text,
+        symbol: symCtrl.text,
+        code: codeCtrl.text,
+        rate: rate,
+      );
+    }
+    nameCtrl.dispose();
+    codeCtrl.dispose();
+    symCtrl.dispose();
+    rateCtrl.dispose();
+  }
+
+  Future<void> _editCategoryDialog(WallosCategory cat) async {
+    final l = context.l10n;
+    final ctrl = TextEditingController(text: cat.name);
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (BuildContext ctx) => AlertDialog(
+        title: Text(l.editButton),
+        content: TextField(
+          controller: ctrl,
+          decoration: InputDecoration(labelText: l.categoryLabel),
+        ),
+        actions: <Widget>[
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: Text(l.cancelButton),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(ctx).pop(true),
+            child: Text(l.saveButton),
+          ),
+        ],
+      ),
+    );
+    if (ok == true && ctrl.text.trim().isNotEmpty) {
+      await widget.controller.editCategory(id: cat.id, name: ctrl.text);
+    }
+    ctrl.dispose();
+  }
+
+  Future<void> _editMemberDialog(WallosHouseholdMember member) async {
+    final l = context.l10n;
+    final nameCtrl = TextEditingController(text: member.name);
+    final emailCtrl = TextEditingController(text: member.email);
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (BuildContext ctx) => AlertDialog(
+        title: Text(l.editButton),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: <Widget>[
+            TextField(
+              controller: nameCtrl,
+              decoration: InputDecoration(labelText: l.memberNameLabel),
+            ),
+            const SizedBox(height: 8),
+            TextField(
+              controller: emailCtrl,
+              decoration: InputDecoration(labelText: l.emailOptionalLabel),
+            ),
+          ],
+        ),
+        actions: <Widget>[
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: Text(l.cancelButton),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(ctx).pop(true),
+            child: Text(l.saveButton),
+          ),
+        ],
+      ),
+    );
+    if (ok == true && nameCtrl.text.trim().isNotEmpty) {
+      await widget.controller.editHouseholdMember(
+        id: member.id,
+        name: nameCtrl.text,
+        email: emailCtrl.text,
+      );
+    }
+    nameCtrl.dispose();
+    emailCtrl.dispose();
+  }
+
+  Future<void> _editFolderDialog(WallosFolder folder) async {
+    final l = context.l10n;
+    final nameCtrl = TextEditingController(text: folder.name);
+    var color = folder.color;
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (BuildContext ctx) => StatefulBuilder(
+        builder: (BuildContext dlgCtx, StateSetter setDlgState) => AlertDialog(
+          title: Text(l.editButton),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: <Widget>[
+              TextField(
+                controller: nameCtrl,
+                decoration: InputDecoration(labelText: l.folderLabel),
+              ),
+              const SizedBox(height: 10),
+              Wrap(
+                spacing: 8,
+                children: _folderPalette.map((String hex) {
+                  final selected = color.toLowerCase() == hex.toLowerCase();
+                  return InkWell(
+                    onTap: () => setDlgState(() => color = hex),
+                    child: Container(
+                      width: 24,
+                      height: 24,
+                      decoration: BoxDecoration(
+                        color: _parseHex(hex, Colors.blue),
+                        shape: BoxShape.circle,
+                        border: selected
+                            ? Border.all(color: Colors.white, width: 2.5)
+                            : null,
+                      ),
+                    ),
+                  );
+                }).toList(),
+              ),
+            ],
+          ),
+          actions: <Widget>[
+            TextButton(
+              onPressed: () => Navigator.of(ctx).pop(false),
+              child: Text(l.cancelButton),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.of(ctx).pop(true),
+              child: Text(l.saveButton),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (ok == true && nameCtrl.text.trim().isNotEmpty) {
+      await widget.controller.editFolder(
+        id: folder.id,
+        name: nameCtrl.text,
+        color: color,
+      );
+    }
+    nameCtrl.dispose();
+  }
+
+  Future<void> _editPaymentMethodDialog(WallosPaymentMethod pm) async {
+    final l = context.l10n;
+    final nameCtrl = TextEditingController(text: pm.name);
+    final iconCtrl = TextEditingController(text: pm.icon);
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (BuildContext ctx) => AlertDialog(
+        title: Text(l.editButton),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: <Widget>[
+            TextField(
+              controller: nameCtrl,
+              decoration: InputDecoration(labelText: l.paymentMethodLabel),
+            ),
+            const SizedBox(height: 8),
+            TextField(
+              controller: iconCtrl,
+              decoration: InputDecoration(labelText: l.iconUrlOptionalLabel),
+            ),
+          ],
+        ),
+        actions: <Widget>[
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: Text(l.cancelButton),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(ctx).pop(true),
+            child: Text(l.saveButton),
+          ),
+        ],
+      ),
+    );
+    if (ok == true && nameCtrl.text.trim().isNotEmpty) {
+      await widget.controller.editPaymentMethod(
+        id: pm.id,
+        name: nameCtrl.text,
+        iconUrl: iconCtrl.text,
+      );
+    }
+    nameCtrl.dispose();
+    iconCtrl.dispose();
   }
 
   @override
@@ -167,6 +459,170 @@ class _SettingsTabState extends State<SettingsTab> {
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 16, 16, 88),
       children: <Widget>[
+        // Account, Notifications, AI Quick Hub
+        Card(
+          child: Column(
+            children: <Widget>[
+              ListTile(
+                leading: Icon(Icons.person_outline, color: w.main),
+                title: Text(
+                  l.accountAndProfileTitle,
+                  style: const TextStyle(fontWeight: FontWeight.w700),
+                ),
+                subtitle: Text(
+                  l.profileSubtitle,
+                  style: TextStyle(color: w.textMuted, fontSize: 12),
+                ),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () => unawaited(
+                  Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) => ProfileSettingsScreen(controller: c),
+                    ),
+                  ),
+                ),
+              ),
+              const Divider(height: 1),
+              ListTile(
+                leading: Icon(
+                  Icons.notifications_active_outlined,
+                  color: w.main,
+                ),
+                title: Text(
+                  l.notificationSettingsTitle,
+                  style: const TextStyle(fontWeight: FontWeight.w700),
+                ),
+                subtitle: Text(
+                  l.notificationsHubSubtitle,
+                  style: TextStyle(color: w.textMuted, fontSize: 12),
+                ),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () => unawaited(
+                  Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) =>
+                          NotificationsSettingsScreen(controller: c),
+                    ),
+                  ),
+                ),
+              ),
+              const Divider(height: 1),
+              ListTile(
+                leading: Icon(Icons.auto_awesome_outlined, color: w.main),
+                title: Text(
+                  l.aiAssistantTitle,
+                  style: const TextStyle(fontWeight: FontWeight.w700),
+                ),
+                subtitle: Text(
+                  l.aiHubSubtitle,
+                  style: TextStyle(color: w.textMuted, fontSize: 12),
+                ),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () => unawaited(
+                  Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) => AiSettingsScreen(controller: c),
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+        if (c.isAdmin) ...<Widget>[
+          const SizedBox(height: 14),
+          _SettingsSectionCard(
+            title: l.adminSettingsTitle,
+            icon: Icons.admin_panel_settings_outlined,
+            children: <Widget>[
+              if (c.adminSettings != null) ...<Widget>[
+                _SettingSwitch(
+                  label: l.allowNewRegistrations,
+                  value: c.adminSettings!.registrationsOpen,
+                  onChanged: (bool v) => unawaited(
+                    c.updateAdminSetting('registrations_open', v ? '1' : '0'),
+                  ),
+                ),
+                _SettingSwitch(
+                  label: l.requireEmailVerification,
+                  value: c.adminSettings!.requireEmailVerification,
+                  onChanged: (bool v) => unawaited(
+                    c.updateAdminSetting(
+                      'require_email_verification',
+                      v ? '1' : '0',
+                    ),
+                  ),
+                ),
+                _SettingSwitch(
+                  label: l.versionUpdateNotifications,
+                  value: c.adminSettings!.updateNotification,
+                  onChanged: (bool v) => unawaited(
+                    c.updateAdminSetting('update_notification', v ? '1' : '0'),
+                  ),
+                ),
+                _SettingSwitch(
+                  label: l.disablePasswordLogin,
+                  value: c.adminSettings!.loginDisabled,
+                  onChanged: (bool v) => unawaited(
+                    c.updateAdminSetting('login_disabled', v ? '1' : '0'),
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Row(
+                  children: <Widget>[
+                    Expanded(
+                      child: TextField(
+                        controller: _maxUsersCtrl,
+                        keyboardType: TextInputType.number,
+                        decoration: InputDecoration(labelText: l.maxUsersLabel),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    OutlinedButton(
+                      onPressed: c.isMutating
+                          ? null
+                          : () async {
+                              final maxU =
+                                  int.tryParse(_maxUsersCtrl.text.trim()) ??
+                                  100;
+                              await c.updateAdminSetting(
+                                'max_users',
+                                maxU.toString(),
+                              );
+                              _showSnack(l.adminSettingSaved);
+                            },
+                      child: Text(l.saveButton),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 12),
+                FilledButton.icon(
+                  onPressed: () => unawaited(
+                    Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                        builder: (_) => AdminSettingsScreen(controller: c),
+                      ),
+                    ),
+                  ),
+                  icon: const Icon(Icons.admin_panel_settings, size: 18),
+                  label: Text(l.openFullAdminPanel),
+                ),
+              ] else ...<Widget>[
+                Text(
+                  l.adminLegacyFallbackNote,
+                  style: TextStyle(color: w.textMuted, fontSize: 12),
+                ),
+                const SizedBox(height: 10),
+                OutlinedButton.icon(
+                  onPressed: () => unawaited(_openWebPath('/admin.php')),
+                  icon: const Icon(Icons.open_in_new, size: 17),
+                  label: Text(l.openWebAdminButton),
+                ),
+              ],
+            ],
+          ),
+        ],
+        const SizedBox(height: 14),
         _SettingsSectionCard(
           title: l.appearanceAndThemeTitle,
           icon: Icons.palette_outlined,
@@ -446,6 +902,7 @@ class _SettingsTabState extends State<SettingsTab> {
                       showDragHandle: true,
                       builder: (_) => IconSearchSheet(
                         service: c.iconSearchService,
+                        controller: c,
                         initialSource: c.preferredIconSource,
                       ),
                     ),
@@ -462,6 +919,40 @@ class _SettingsTabState extends State<SettingsTab> {
                   label: Text(l.clearCache),
                 ),
               ],
+            ),
+            const Divider(height: 22),
+            TextField(
+              controller: _serpApiCtrl,
+              obscureText: true,
+              decoration: InputDecoration(
+                labelText: l.serpApiKeyLabel,
+                hintText: c.googleLogoSearchConfigured
+                    ? l.serpApiSavedHint
+                    : l.enterApiKeyHint,
+              ),
+            ),
+            const SizedBox(height: 8),
+            Align(
+              alignment: Alignment.centerRight,
+              child: OutlinedButton(
+                onPressed: c.isMutating
+                    ? null
+                    : () async {
+                        try {
+                          await c.saveGoogleSearchKey(_serpApiCtrl.text);
+                          _serpApiCtrl.clear();
+                          _showSnack(l.serpApiSavedMsg);
+                        } catch (e) {
+                          _showSnack(
+                            WallosApiClient.sanitizeErrorMessage(
+                              e,
+                              lang: c.languageCode,
+                            ),
+                          );
+                        }
+                      },
+                child: Text(l.saveSerpApiButton),
+              ),
             ),
           ],
         ),
@@ -595,12 +1086,24 @@ class _SettingsTabState extends State<SettingsTab> {
                 Expanded(
                   child: DropdownButtonFormField<String>(
                     isExpanded: true,
-                    initialValue: _budgetPeriodType,
+                    initialValue:
+                        <String>[
+                          'monthly',
+                          'fortnightly',
+                          'weekly',
+                          'semimonthly',
+                        ].contains(_budgetPeriodType)
+                        ? _budgetPeriodType
+                        : 'monthly',
                     decoration: InputDecoration(labelText: l.periodTypeLabel),
                     items: <DropdownMenuItem<String>>[
                       DropdownMenuItem<String>(
                         value: 'monthly',
                         child: Text(l.periodMonthly),
+                      ),
+                      DropdownMenuItem<String>(
+                        value: 'semimonthly',
+                        child: Text(l.periodSemimonthly),
                       ),
                       DropdownMenuItem<String>(
                         value: 'fortnightly',
@@ -643,7 +1146,21 @@ class _SettingsTabState extends State<SettingsTab> {
                 ),
               ],
             ),
-            const SizedBox(height: 10),
+            if (_budgetPeriodType == 'semimonthly') ...<Widget>[
+              const SizedBox(height: 10),
+              TextField(
+                controller: _secondPaydayCtrl,
+                keyboardType: TextInputType.number,
+                decoration: InputDecoration(labelText: l.secondPaydayLabel),
+              ),
+            ],
+            const SizedBox(height: 6),
+            _SettingSwitch(
+              label: l.useCustomPeriodLabel,
+              value: _useCustomPeriod,
+              onChanged: (bool v) => setState(() => _useCustomPeriod = v),
+            ),
+            const SizedBox(height: 6),
             FilledButton(
               onPressed: c.isMutating
                   ? null
@@ -654,6 +1171,9 @@ class _SettingsTabState extends State<SettingsTab> {
                       final p = double.tryParse(
                         _periodBudgetCtrl.text.replaceAll(',', '.').trim(),
                       );
+                      final secDay = int.tryParse(
+                        _secondPaydayCtrl.text.trim(),
+                      );
                       await c.updateBudget(
                         monthlyBudget: m ?? 0,
                         periodBudget: p,
@@ -661,11 +1181,97 @@ class _SettingsTabState extends State<SettingsTab> {
                         budgetPeriodAnchorDate: _budgetAnchorDate != null
                             ? formatYmd(_budgetAnchorDate!)
                             : null,
+                        budgetPeriodSecondDay:
+                            _budgetPeriodType == 'semimonthly'
+                            ? (secDay ?? 15).clamp(1, 31)
+                            : null,
+                        useCustomPeriod: _useCustomPeriod,
                       );
                       _showSnack(l.budgetSaved);
                     },
               child: Text(l.saveBudgetButton),
             ),
+          ],
+        ),
+        const SizedBox(height: 14),
+        _SettingsSectionCard(
+          title: l.foldersSectionTitle(c.folders.length),
+          icon: Icons.folder_outlined,
+          children: <Widget>[
+            Row(
+              children: <Widget>[
+                Expanded(
+                  child: TextField(
+                    controller: _folderCtrl,
+                    decoration: InputDecoration(
+                      labelText: l.newFolderLabel,
+                      hintText: l.newFolderHint,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                IconButton.filled(
+                  onPressed: c.isMutating
+                      ? null
+                      : () async {
+                          final name = _folderCtrl.text.trim();
+                          if (name.isEmpty) return;
+                          _folderCtrl.clear();
+                          await c.addFolder(name: name, color: _folderColor);
+                        },
+                  icon: const Icon(Icons.add),
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            Wrap(
+              spacing: 8,
+              children: _folderPalette.map((String hex) {
+                final selected = _folderColor == hex;
+                return InkWell(
+                  onTap: () => setState(() => _folderColor = hex),
+                  child: Container(
+                    width: 22,
+                    height: 22,
+                    decoration: BoxDecoration(
+                      color: _parseHex(hex, w.main),
+                      shape: BoxShape.circle,
+                      border: selected
+                          ? Border.all(color: w.text, width: 2.2)
+                          : null,
+                    ),
+                  ),
+                );
+              }).toList(),
+            ),
+            if (c.folders.isNotEmpty) ...<Widget>[
+              const SizedBox(height: 12),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: c.folders
+                    .map(
+                      (WallosFolder f) => InputChip(
+                        avatar: Container(
+                          width: 10,
+                          height: 10,
+                          decoration: BoxDecoration(
+                            color: _parseHex(f.color, w.main),
+                            shape: BoxShape.circle,
+                          ),
+                        ),
+                        label: Text('${f.name} (${f.count})'),
+                        onPressed: c.isMutating
+                            ? null
+                            : () => unawaited(_editFolderDialog(f)),
+                        onDeleted: c.isMutating
+                            ? null
+                            : () => unawaited(c.deleteFolder(f.id)),
+                      ),
+                    )
+                    .toList(),
+              ),
+            ],
           ],
         ),
         const SizedBox(height: 14),
@@ -728,6 +1334,9 @@ class _SettingsTabState extends State<SettingsTab> {
                     size: 32,
                   ),
                   title: Text(pm.name),
+                  onTap: c.isMutating
+                      ? null
+                      : () => unawaited(_editPaymentMethodDialog(pm)),
                   trailing: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: <Widget>[
@@ -796,20 +1405,45 @@ class _SettingsTabState extends State<SettingsTab> {
               ),
             ],
             const SizedBox(height: 8),
-            Align(
-              alignment: Alignment.centerRight,
-              child: OutlinedButton(
-                onPressed: c.isMutating
-                    ? null
-                    : () async {
-                        await c.saveFixer(
-                          provider: _fixerProvider,
-                          apiKey: _fixerKeyCtrl.text,
-                        );
-                        _showSnack(l.providerSaved);
-                      },
-                child: Text(l.saveProvider),
-              ),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              alignment: WrapAlignment.end,
+              children: <Widget>[
+                OutlinedButton.icon(
+                  onPressed: c.isMutating
+                      ? null
+                      : () async {
+                          try {
+                            final msg = await c.updateExchangeRates();
+                            _showSnack(
+                              msg.isNotEmpty ? msg : l.ratesUpdatedMsg,
+                            );
+                          } catch (e) {
+                            _showSnack(
+                              WallosApiClient.sanitizeErrorMessage(
+                                e,
+                                lang: c.languageCode,
+                              ),
+                            );
+                          }
+                        },
+                  icon: const Icon(Icons.sync, size: 16),
+                  label: Text(l.updateRatesNowButton),
+                ),
+                OutlinedButton(
+                  onPressed: c.isMutating
+                      ? null
+                      : () async {
+                          await c.saveFixer(
+                            provider: _fixerProvider,
+                            apiKey: _fixerKeyCtrl.text,
+                          );
+                          _showSnack(l.providerSaved);
+                        },
+                  child: Text(l.saveProvider),
+                ),
+              ],
             ),
             const Divider(height: 22),
             Row(
@@ -894,6 +1528,9 @@ class _SettingsTabState extends State<SettingsTab> {
                         label: Text(
                           '${cur.code} (${cur.symbol}) • ${cur.rate}',
                         ),
+                        onPressed: c.isMutating
+                            ? null
+                            : () => unawaited(_editCurrencyDialog(cur)),
                         onDeleted:
                             cur.inUse ||
                                 cur.id == c.mainCurrencyId ||
@@ -946,6 +1583,9 @@ class _SettingsTabState extends State<SettingsTab> {
                     .map(
                       (WallosCategory cat) => InputChip(
                         label: Text(cat.name),
+                        onPressed: c.isMutating
+                            ? null
+                            : () => unawaited(_editCategoryDialog(cat)),
                         onDeleted: cat.inUse || c.isMutating
                             ? null
                             : () => unawaited(c.deleteCategory(cat.id)),
@@ -1006,6 +1646,9 @@ class _SettingsTabState extends State<SettingsTab> {
                     .map(
                       (WallosHouseholdMember member) => InputChip(
                         label: Text(member.name),
+                        onPressed: c.isMutating
+                            ? null
+                            : () => unawaited(_editMemberDialog(member)),
                         onDeleted: member.inUse || c.isMutating
                             ? null
                             : () =>
@@ -1044,80 +1687,31 @@ class _SettingsTabState extends State<SettingsTab> {
                 style: TextStyle(color: w.textMuted, fontSize: 12),
               ),
             const SizedBox(height: 10),
-            OutlinedButton.icon(
-              onPressed: () => unawaited(_openWebSettings()),
-              icon: const Icon(Icons.open_in_new, size: 17),
-              label: Text(l.openWebSettings),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: <Widget>[
+                FilledButton.icon(
+                  onPressed: () => unawaited(
+                    Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                        builder: (_) =>
+                            NotificationsSettingsScreen(controller: c),
+                      ),
+                    ),
+                  ),
+                  icon: const Icon(Icons.tune, size: 17),
+                  label: Text(l.manageNotificationsButton),
+                ),
+                OutlinedButton.icon(
+                  onPressed: () => unawaited(_openWebPath('/settings.php')),
+                  icon: const Icon(Icons.open_in_new, size: 17),
+                  label: Text(l.openWebSettings),
+                ),
+              ],
             ),
           ],
         ),
-        if (c.adminSettings != null) ...<Widget>[
-          const SizedBox(height: 14),
-          _SettingsSectionCard(
-            title: l.adminSettingsTitle,
-            icon: Icons.admin_panel_settings_outlined,
-            children: <Widget>[
-              _SettingSwitch(
-                label: l.allowNewRegistrations,
-                value: c.adminSettings!.registrationsOpen,
-                onChanged: (bool v) => unawaited(
-                  c.updateAdminSetting('registrations_open', v ? '1' : '0'),
-                ),
-              ),
-              _SettingSwitch(
-                label: l.requireEmailVerification,
-                value: c.adminSettings!.requireEmailVerification,
-                onChanged: (bool v) => unawaited(
-                  c.updateAdminSetting(
-                    'require_email_verification',
-                    v ? '1' : '0',
-                  ),
-                ),
-              ),
-              _SettingSwitch(
-                label: l.versionUpdateNotifications,
-                value: c.adminSettings!.updateNotification,
-                onChanged: (bool v) => unawaited(
-                  c.updateAdminSetting('update_notification', v ? '1' : '0'),
-                ),
-              ),
-              _SettingSwitch(
-                label: l.disablePasswordLogin,
-                value: c.adminSettings!.loginDisabled,
-                onChanged: (bool v) => unawaited(
-                  c.updateAdminSetting('login_disabled', v ? '1' : '0'),
-                ),
-              ),
-              const SizedBox(height: 8),
-              Row(
-                children: <Widget>[
-                  Expanded(
-                    child: TextField(
-                      controller: _maxUsersCtrl,
-                      keyboardType: TextInputType.number,
-                      decoration: InputDecoration(labelText: l.maxUsersLabel),
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  OutlinedButton(
-                    onPressed: c.isMutating
-                        ? null
-                        : () async {
-                            final maxU =
-                                int.tryParse(_maxUsersCtrl.text.trim()) ?? 100;
-                            await c.updateAdminSetting(
-                              'max_users',
-                              maxU.toString(),
-                            );
-                            _showSnack(l.adminSettingSaved);
-                          },
-                    child: Text(l.saveButton),
-                  ),
-                ],
-              ),
-            ],
-          ),
-        ],
         const SizedBox(height: 14),
         _SettingsSectionCard(
           title: l.serverConnectionTitle,
@@ -1126,6 +1720,11 @@ class _SettingsTabState extends State<SettingsTab> {
             Text(
               l.serverLabel(c.serverConfig?.baseUrl ?? '-'),
               style: TextStyle(color: w.text, fontSize: 13),
+            ),
+            const SizedBox(height: 4),
+            Text(
+              l.appVersionLabel(AppStrings.appVersion),
+              style: TextStyle(color: w.textMuted, fontSize: 12),
             ),
             if (c.serverVersion.isNotEmpty) ...<Widget>[
               const SizedBox(height: 4),

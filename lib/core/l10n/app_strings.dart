@@ -27,8 +27,27 @@ class AppStrings {
   String get connectTitle =>
       isTr ? 'Self-Hosted Wallos Bağlantısı' : 'Connect to Self-Hosted Wallos';
   String get connectSubtitle => isTr
-      ? 'Sunucu adresinizi ve Wallos profilinizdeki API anahtarını girin.'
-      : 'Enter your server URL and the API key from your Wallos profile.';
+      ? 'Sunucu adresinizi girin ve hesap bilgileriniz veya API anahtarı ile bağlanın.'
+      : 'Enter your server URL and sign in with your account or API key.';
+  String get authModePassword => isTr ? 'Hesap Girişi' : 'Sign In';
+  String get authModeApiKey => isTr ? 'API Anahtarı' : 'API Key';
+  String get usernameLabel => isTr ? 'Kullanıcı Adı' : 'Username';
+  String get usernameRequired =>
+      isTr ? 'Kullanıcı adı gerekli' : 'Username is required';
+  String get passwordLabel => isTr ? 'Şifre' : 'Password';
+  String get passwordRequired =>
+      isTr ? 'Şifre gerekli' : 'Password is required';
+  String get totpCodeLabel =>
+      isTr ? '2FA Doğrulama Kodu (TOTP)' : '2FA Code (TOTP / Backup)';
+  String get totpRequiredHint => isTr
+      ? 'Bu hesapta iki faktörlü doğrulama (2FA) etkin. Doğrulama kodunu girin.'
+      : 'Two-factor authentication is enabled. Enter your authenticator code.';
+  String get credentialsRequiredError => isTr
+      ? 'Kullanıcı adı ve şifre gerekli'
+      : 'Username and password are required';
+  String ssoAvailableNote(String provider) => isTr
+      ? 'Bu sunucuda $provider SSO etkin. Şifreli giriş kapalıysa API Anahtarı kullanın.'
+      : '$provider SSO is enabled on this server. Use API Key if password login is disabled.';
   String get serverUrlLabel =>
       isTr ? 'Sunucu Adresi (URL)' : 'Server Address (URL)';
   String get serverUrlHint =>
@@ -43,6 +62,30 @@ class AppStrings {
   String get apiKeyEmptyError =>
       isTr ? 'API anahtarı boş olamaz' : 'API key cannot be empty';
   String get connectButton => isTr ? 'Bağlan' : 'Connect';
+
+  // Common Actions & Badges
+  String get adminBadge => isTr ? 'Yönetici' : 'Admin';
+  String get cancelButton => isTr ? 'İptal' : 'Cancel';
+  String get confirmButton => isTr ? 'Onayla' : 'Confirm';
+  String get closeButton => isTr ? 'Kapat' : 'Close';
+  String get copyButton => isTr ? 'Kopyala' : 'Copy';
+  String get copiedToClipboard =>
+      isTr ? 'Panoya kopyalandı' : 'Copied to clipboard';
+  String get confirmDeleteTitle => isTr ? 'Silmeyi Onayla' : 'Confirm Delete';
+  String confirmDeleteMessage(String name) => isTr
+      ? '"$name" kalıcı olarak silinecek. Devam edilsin mi?'
+      : 'Delete "$name"? This action cannot be undone.';
+  String get dueToday => isTr ? 'Bugün' : 'Today';
+  String dueOverdueDays(int days) =>
+      isTr ? '$days gün gecikti' : '${days}d overdue';
+  String dueInDays(int days) => isTr ? '$days gün sonra' : 'in ${days}d';
+  String get renewButton => isTr ? 'Yenile' : 'Renew';
+  String get unmarkPaidButton =>
+      isTr ? 'Ödendi İşaretini Kaldır' : 'Unmark Paid';
+  String get markedPaidMsg =>
+      isTr ? 'Dönem ödendi olarak işaretlendi' : 'Marked as paid';
+  String get renewedMsg =>
+      isTr ? 'Sonraki ödeme tarihi yenilendi' : 'Subscription renewed';
 
   // Dashboard
   String greeting(String username) =>
@@ -112,6 +155,33 @@ class AppStrings {
   String get noSubscriptionsFilterHint => isTr
       ? 'Arama veya filtre kriterlerini değiştirmeyi dene.'
       : 'Try adjusting your search or filter criteria.';
+  String get folderLabel => isTr ? 'Klasör' : 'Folder';
+  String get allFolders => isTr ? 'Tüm Klasörler' : 'All Folders';
+  String get noFolderOption => isTr ? 'Klasörsüz' : 'No Folder';
+  String get selectModeTooltip => isTr ? 'Toplu Seçim' : 'Bulk Select';
+  String selectedCountLabel(int count) =>
+      isTr ? '$count seçili' : '$count selected';
+  String get selectAllButton => isTr ? 'Tümünü Seç' : 'Select All';
+  String get bulkActionsButton => isTr ? 'Toplu İşlemler' : 'Bulk Actions';
+  String get bulkEnableNotifications =>
+      isTr ? 'Bildirimleri Aç' : 'Enable Notifications';
+  String get bulkDisableNotifications =>
+      isTr ? 'Bildirimleri Kapat' : 'Disable Notifications';
+  String get bulkSetCategory => isTr ? 'Kategori Ata' : 'Assign Category';
+  String get bulkSetPaymentMethod =>
+      isTr ? 'Ödeme Yöntemi Ata' : 'Assign Payment Method';
+  String get bulkDeleteSelected => isTr ? 'Seçilenleri Sil' : 'Delete Selected';
+  String confirmBulkDeleteMessage(int count) => isTr
+      ? '$count abonelik kalıcı olarak silinecek. Devam edilsin mi?'
+      : 'Delete $count selected subscriptions? This cannot be undone.';
+  String monthlySummaryShort(int count, String total) =>
+      isTr ? '$count abonelik • Aylık $total' : '$count items • $total/mo';
+  String get replacementSubLabel =>
+      isTr ? 'Yerine Geçen Abonelik' : 'Replacement Subscription';
+  String get noneOption => isTr ? 'Yok' : 'None';
+  String get removeLogoButton => isTr ? 'Logoyu Kaldır' : 'Remove Logo';
+  String get categoriesMultiHint => isTr ? 'Kategoriler' : 'Categories';
+  String get payersMultiHint => isTr ? 'Ödeyen Üyeler' : 'Paid By Members';
 
   // Calendar Tab
   List<String> weekdaysShort({required bool weekStartsSunday}) {
@@ -140,6 +210,13 @@ class AppStrings {
   String get paymentCountLabel => isTr ? 'Ödeme Adedi' : 'Payments';
   String get monthTotalLabel => isTr ? 'Bu Ay Toplam' : 'Month Total';
   String get amountDueLabel => isTr ? 'Ödenecek' : 'Remaining Due';
+  String get copyIcalTooltip =>
+      isTr ? 'iCal Akış URL Kopyala' : 'Copy iCal Feed URL';
+  String get icalCopied =>
+      isTr ? 'iCal takvim URL panoya kopyalandı' : 'iCal feed URL copied';
+  String get icalUnavailable => isTr
+      ? 'iCal bağlantısı bu sunucuda alınamadı'
+      : 'Could not retrieve iCal URL from server';
 
   // Stats Tab
   String get otherLabel => isTr ? 'Diğer' : 'Other';
@@ -152,6 +229,12 @@ class AppStrings {
   String get averageCostLabel => isTr ? 'Ortalama Maliyet' : 'Average Cost';
   String get manualRenewalsLabel =>
       isTr ? 'Manuel Yenileme' : 'Manual Renewals';
+  String get sixMonthProjectionTitle =>
+      isTr ? '6 Aylık Harcama Tahmini' : '6-Month Spend Projection';
+  String get budgetRemainingCardLabel =>
+      isTr ? 'Kalan Bütçe' : 'Budget Remaining';
+  String get aiRecommendationsTitle =>
+      isTr ? 'AI Tasarruf Önerileri' : 'AI Recommendations';
   String mostExpensiveLabel(String name) =>
       isTr ? 'En Pahalı ($name)' : 'Most Expensive ($name)';
   String cheapestLabel(String name) =>
@@ -405,13 +488,196 @@ class AppStrings {
   }
 
   String get webSettingsFallbackNote => isTr
-      ? 'Sunucu bildirim kanalları (Discord, Telegram, E-posta, ntfy, Pushover, Webhook), AI Önerileri ve SerpAPI ayarları için Web panelini kullanabilirsin.'
-      : 'Use the Web UI for server notification channels (Discord, Telegram, Email, ntfy, Pushover, Webhook), AI Recommendations, and SerpAPI settings.';
+      ? 'Sunucu bildirim kanalları (Discord, Telegram, E-posta, ntfy, Pushover, Webhook), AI Önerileri ve SerpAPI ayarlarını buradan yönetebilirsin.'
+      : 'Manage notification channels (Discord, Telegram, Email, ntfy, Pushover, Webhook), AI Recommendations, and SerpAPI settings.';
   String get openWebSettings =>
       isTr ? 'Wallos Web Ayarlarını Aç' : 'Open Wallos Web Settings';
+  String get manageNotificationsButton =>
+      isTr ? 'Bildirim Kanallarını Yönet' : 'Manage Notification Channels';
 
+  // Profile, Folders, Currencies & AI Hub
+  String get accountAndProfileTitle =>
+      isTr ? 'Profil & Hesap Yönetimi' : 'Profile & Account';
+  String get profileSubtitle => isTr
+      ? 'Ad, e-posta, şifre, API anahtarı ve veri dışa aktarma'
+      : 'Name, email, password, API key & data export';
+  String get notificationsHubSubtitle => isTr
+      ? '10+ bildirim kanalını yapılandır ve test et'
+      : 'Configure and test 10+ notification channels';
+  String get aiAssistantTitle =>
+      isTr ? 'Yapay Zeka (AI) Önerileri' : 'AI Recommendations';
+  String get aiHubSubtitle => isTr
+      ? 'ChatGPT, Gemini, OpenRouter, Ollama sağlayıcıları'
+      : 'ChatGPT, Gemini, OpenRouter, Ollama providers';
+  String get firstNameLabel => isTr ? 'Ad' : 'First Name';
+  String get lastNameLabel => isTr ? 'Soyad' : 'Last Name';
+  String get emailLabel => isTr ? 'E-posta' : 'Email';
+  String get mainCurrencyLabel => isTr ? 'Ana Para Birimi' : 'Main Currency';
+  String get newPasswordOptional =>
+      isTr ? 'Yeni Şifre (İsteğe Bağlı)' : 'New Password (Optional)';
+  String get confirmPasswordLabel =>
+      isTr ? 'Yeni Şifre Tekrar' : 'Confirm New Password';
+  String get currentPasswordLabel => isTr
+      ? 'Mevcut Şifre (E-posta/şifre değişimi için)'
+      : 'Current Password (for email/password change)';
+  String get profileSavedMsg => isTr ? 'Profil güncellendi' : 'Profile updated';
+  String get passwordMismatchError =>
+      isTr ? 'Yeni şifreler eşleşmiyor' : 'New passwords do not match';
+  String get apiKeySectionTitle =>
+      isTr ? 'API Anahtarı Yönetimi' : 'API Key Management';
+  String get regenerateApiKeyButton =>
+      isTr ? 'API Anahtarını Yenile' : 'Regenerate API Key';
+  String get regenerateApiKeyConfirm => isTr
+      ? 'Mevcut API anahtarı geçersiz kılınacak ve yeni anahtar uygulamaya otomatik kaydedilecek. Devam edilsin mi?'
+      : 'Your old API key will stop working immediately and the new key will be saved automatically. Continue?';
+  String get apiKeyRegeneratedMsg =>
+      isTr ? 'API anahtarı yenilendi' : 'API key regenerated';
+  String get exportDataTitle =>
+      isTr ? 'Hesap Verisi Dışa Aktarma' : 'Export Account Data';
+  String get exportJsonButton =>
+      isTr ? 'JSON Verisini Panoya Kopyala' : 'Copy Export JSON to Clipboard';
+  String get exportCopiedMsg => isTr
+      ? 'Wallos dışa aktarma JSON panoya kopyalandı'
+      : 'Wallos export JSON copied to clipboard';
+
+  String foldersSectionTitle(int count) =>
+      isTr ? 'Klasörler ($count)' : 'Folders ($count)';
+  String get newFolderLabel => isTr ? 'Yeni Klasör Adı' : 'New Folder Name';
+  String get newFolderHint => isTr ? 'Örn. İş Araçları' : 'e.g. Work Tools';
+  String get updateRatesNowButton =>
+      isTr ? 'Kurları Şimdi Güncelle' : 'Update Rates Now';
+  String get ratesUpdatedMsg =>
+      isTr ? 'Döviz kurları güncellendi' : 'Exchange rates updated';
+  String get useCustomPeriodLabel => isTr
+      ? 'İstatistikleri Özel Döneme Göre Filtrele'
+      : 'Scope Stats to Custom Period';
+  String get periodSemimonthly => isTr ? 'Ayda İki Kez' : 'Semimonthly';
+  String get secondPaydayLabel =>
+      isTr ? '2. Ödeme Günü (1-31)' : '2nd Payday (1-31)';
+  String get serpApiKeyLabel => isTr
+      ? 'SerpAPI Anahtarı (Google Görsel Arama)'
+      : 'SerpAPI Key (Google Image Search)';
+  String get serpApiSavedHint => isTr
+      ? 'Kayıtlı (değiştirmek için yeni anahtar yazın)'
+      : 'Configured (type to replace or clear)';
+  String get saveSerpApiButton => isTr ? 'SerpAPI Kaydet' : 'Save SerpAPI Key';
+  String get serpApiSavedMsg =>
+      isTr ? 'SerpAPI anahtarı güncellendi' : 'SerpAPI key updated';
+
+  // Notifications Screen
+  String get notificationSettingsTitle =>
+      isTr ? 'Bildirim Ayarları' : 'Notification Settings';
+  String get generalNotificationsTitle =>
+      isTr ? 'Genel Bildirim Kuralları' : 'General Notification Rules';
+  String get daysBeforePaymentLabel =>
+      isTr ? 'Ödemeden Kaç Gün Önce' : 'Days Before Payment';
+  String get periodSummarySwitch => isTr
+      ? 'Dönem Başında Özet Gönder'
+      : 'Send Period Summary at Period Start';
+  String get notificationChannelsTitle =>
+      isTr ? 'Bildirim Kanalları' : 'Notification Channels';
+  String get testNotificationButton => isTr ? 'Test Gönder' : 'Send Test';
+  String get notificationSavedMsg =>
+      isTr ? 'Bildirim ayarı kaydedildi' : 'Notification settings saved';
+  String get secretMaskedHelper => isTr
+      ? 'Sunucuda kayıtlı. Değiştirmek için yeni değer girin.'
+      : 'Saved on server. Enter a new value to replace.';
+  String get configureChannelFirst => isTr
+      ? 'Önce bu kanalın ayarlarını kaydedin'
+      : 'Save this channel configuration first';
+
+  // AI Screen
+  String get enableAiSwitch =>
+      isTr ? 'Yapay Zeka Önerilerini Etkinleştir' : 'Enable AI Recommendations';
+  String get aiRunScheduleLabel => isTr ? 'Çalışma Takvimi' : 'Run Schedule';
+  String get scheduleManual => isTr ? 'Manuel' : 'Manual';
+  String get scheduleWeekly => isTr ? 'Haftalık' : 'Weekly';
+  String get scheduleMonthly => isTr ? 'Aylık' : 'Monthly';
+  String get aiProvidersTitle => isTr ? 'AI Sağlayıcıları' : 'AI Providers';
+  String get addProviderButton => isTr ? 'Sağlayıcı Ekle' : 'Add Provider';
+  String get aiProviderTypeLabel => isTr ? 'Sağlayıcı Tipi' : 'Provider Type';
+  String get aiModelLabel => isTr ? 'Model' : 'Model';
+  String get aiHostUrlLabel => isTr
+      ? 'Sunucu URL (Ollama / OpenAI-uyumlu)'
+      : 'Host URL (Ollama / OpenAI-compatible)';
+  String get fetchModelsButton => isTr ? 'Modelleri Getir' : 'Fetch Models';
+  String get generateRecommendationsButton =>
+      isTr ? 'Şimdi Öneri Oluştur' : 'Generate Recommendations';
+  String get noAiRecommendations => isTr
+      ? 'Henüz AI önerisi yok. Sağlayıcı kaydedip öneri oluşturabilirsiniz.'
+      : 'No AI recommendations yet. Save a provider and generate insights.';
+
+  // Admin Settings & Full Admin Panel
   String get adminSettingsTitle =>
       isTr ? 'Yönetici (Admin) Ayarları' : 'Admin Settings';
+  String get openFullAdminPanel =>
+      isTr ? 'Tam Admin Panelini Aç' : 'Open Full Admin Panel';
+  String get adminTabGeneral => isTr ? 'Genel' : 'General';
+  String get adminTabUsers => isTr ? 'Kullanıcılar' : 'Users';
+  String get adminTabSmtp => 'SMTP';
+  String get adminTabOidc => 'OIDC / SSO';
+  String get adminTabMaintenance => isTr ? 'Bakım & Görevler' : 'Maintenance';
+  String managedByEnvLabel(String envName) => isTr
+      ? 'Ortam değişkeni ile yönetiliyor: $envName'
+      : 'Managed by env: $envName';
+  String get serverUrlAdminLabel => isTr
+      ? 'Wallos Sunucu URL (E-posta doğrulama/şifre sıfırlama için)'
+      : 'Wallos Server URL (for verification & reset links)';
+  String get localWebhookAllowlistLabel => isTr
+      ? 'Yerel Webhook İzin Listesi (virgülle ayırın)'
+      : 'Local Webhook Allowlist (comma-separated)';
+  String get allowStandardUsersLocalWebhooksLabel => isTr
+      ? 'Standart Kullanıcılara İzinli Yerel Webhook Aç'
+      : 'Allow Standard Users to Use Allowlisted Local Webhooks';
+  String get instanceNotificationsAdminTitle => isTr
+      ? 'Sunucu Geneli Bildirim Servisleri'
+      : 'Instance-wide Notification Services';
+  String get addUserButton => isTr ? 'Kullanıcı Ekle' : 'Add User';
+  String get deleteUserTooltip => isTr ? 'Kullanıcıyı Sil' : 'Delete User';
+  String get adminCurrentPasswordConfirm => isTr
+      ? 'Admin Mevcut Şifresi (Doğrulama İçin)'
+      : 'Admin Current Password (Required)';
+  String get userAddedMsg => isTr ? 'Kullanıcı eklendi' : 'User added';
+  String get userDeletedMsg => isTr ? 'Kullanıcı silindi' : 'User deleted';
+  String get smtpAddressLabel => isTr ? 'SMTP Sunucu Adresi' : 'SMTP Address';
+  String get smtpPortLabel => isTr ? 'SMTP Port' : 'SMTP Port';
+  String get smtpUsernameLabel => isTr ? 'SMTP Kullanıcı Adı' : 'SMTP Username';
+  String get smtpPasswordLabel => isTr ? 'SMTP Şifresi' : 'SMTP Password';
+  String get smtpFromEmailLabel => isTr ? 'Gönderici E-posta' : 'From Email';
+  String get smtpEncryptionLabel => isTr ? 'Şifreleme' : 'Encryption';
+  String get testSmtpButton =>
+      isTr ? 'Test E-postası Gönder' : 'Send Test Email';
+  String get oidcEnableLabel =>
+      isTr ? 'OIDC / SSO Girişini Etkinleştir' : 'Enable OIDC / SSO Login';
+  String get oidcProviderNameLabel => isTr
+      ? 'Sağlayıcı Adı (örn. Authentik)'
+      : 'Provider Name (e.g. Authentik)';
+  String get oidcAutoCreateLabel => isTr
+      ? 'Yeni OIDC Kullanıcılarını Otomatik Oluştur'
+      : 'Auto-create New OIDC Users';
+  String get oidcRequireVerifiedEmailLabel => isTr
+      ? 'Doğrulanmamış E-postaları Reddet'
+      : 'Require Verified Email from OIDC';
+  String get unusedLogosTitle =>
+      isTr ? 'Kullanılmayan Yüklenmiş Logolar' : 'Unused Uploaded Logos';
+  String unusedLogosCount(int count) => isTr
+      ? '$count kullanılmayan logo dosyası bulundu'
+      : '$count unused logo files found';
+  String get deleteUnusedLogosButton =>
+      isTr ? 'Kullanılmayan Logoları Temizle' : 'Delete Unused Logos';
+  String deletedUnusedLogosMsg(int count) => isTr
+      ? '$count kullanılmayan logo silindi'
+      : 'Deleted $count unused logo files';
+  String get cronjobsTitle =>
+      isTr ? 'Bakım ve Zamanlanmış Görevler' : 'Maintenance & Cronjobs';
+  String get runJobButton => isTr ? 'Çalıştır' : 'Run';
+  String get jobOutputTitle => isTr ? 'Görev Çıktısı' : 'Job Output';
+  String get openWebAdminButton => isTr
+      ? 'Web Admin Panelini Aç (Yedek/Geri Yükleme)'
+      : 'Open Web Admin (Backup / Restore)';
+  String get adminLegacyFallbackNote => isTr
+      ? 'Bu sunucu API üzerinden tam yönetici ayarlarını desteklemiyor olabilir; web admin panelini açabilirsiniz.'
+      : 'This server may not expose full admin APIs; you can open the web admin panel directly.';
   String get allowNewRegistrations => isTr
       ? 'Yeni Kullanıcı Kayıtlarına İzin Ver'
       : 'Allow New User Registrations';
@@ -426,9 +692,13 @@ class AppStrings {
       isTr ? 'Yönetici ayarı kaydedildi' : 'Admin setting saved';
   String get saveButton => isTr ? 'Kaydet' : 'Save';
 
+  static const String appVersion = '1.1.0';
+
   String get serverConnectionTitle =>
       isTr ? 'Sunucu Bağlantısı' : 'Server Connection';
   String serverLabel(String url) => isTr ? 'Sunucu: $url' : 'Server: $url';
+  String appVersionLabel(String version) =>
+      isTr ? 'Uygulama Sürümü: v$version' : 'App Version: v$version';
   String wallosVersionLabel(String version) =>
       isTr ? 'Wallos Sürümü: $version' : 'Wallos Version: $version';
   String accountLabel(String username, String email) =>

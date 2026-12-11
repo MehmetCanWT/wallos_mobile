@@ -23,22 +23,98 @@ void main() {
       );
     });
 
+    test('fetches login options and handles password + TOTP login', () async {
+      var attempt = 0;
+      final mockClient = MockClient((http.Request request) async {
+        if (request.url.path.endsWith('/api/users/login_options.php')) {
+          return http.Response(
+            jsonEncode(<String, dynamic>{
+              'success': true,
+              'password_login': true,
+              'sso_name': 'TestSSO',
+              'registration': false,
+              'password_reset': true,
+            }),
+            200,
+          );
+        }
+        if (request.url.path.endsWith('/api/users/login.php')) {
+          attempt++;
+          final body = jsonDecode(request.body) as Map<String, dynamic>;
+          expect(body['username'], 'testuser');
+          expect(body['password'], 'test-pass-1');
+          if (attempt == 1) {
+            expect(body.containsKey('totp_code'), isFalse);
+            return http.Response(
+              jsonEncode(<String, dynamic>{
+                'success': false,
+                'title': 'Two-factor code required',
+                'code': 'totp_required',
+                'message': 'Send totp_code',
+              }),
+              200,
+            );
+          }
+          expect(body['totp_code'], '123456');
+          return http.Response(
+            jsonEncode(<String, dynamic>{
+              'success': true,
+              'api_key': 'test-token-1',
+              'username': 'testuser',
+            }),
+            200,
+          );
+        }
+        return http.Response('{"success":false}', 404);
+      });
+
+      final opts = await WallosApiClient.fetchLoginOptions(
+        'https://wallos.example.test',
+        httpClient: mockClient,
+      );
+      expect(opts, isNotNull);
+      expect(opts!.passwordLogin, isTrue);
+      expect(opts.ssoName, 'TestSSO');
+      expect(opts.passwordReset, isTrue);
+
+      await expectLater(
+        WallosApiClient.loginWithPassword(
+          rawBaseUrl: 'https://wallos.example.test',
+          username: 'testuser',
+          password: 'test-pass-1',
+          httpClient: mockClient,
+        ),
+        throwsA(
+          isA<WallosApiException>().having(
+            (WallosApiException e) => e.code,
+            'code',
+            'totp_required',
+          ),
+        ),
+      );
+
+      final result = await WallosApiClient.loginWithPassword(
+        rawBaseUrl: 'https://wallos.example.test',
+        username: 'testuser',
+        password: 'test-pass-1',
+        totpCode: '123456',
+        httpClient: mockClient,
+      );
+      expect(result.apiKey, 'test-token-1');
+      expect(result.username, 'testuser');
+    });
+
     test(
-      'parses Wallos subscriptions, user, settings, and handles errors',
+      'parses Wallos subscriptions, user, settings, and sends X-API-Key header',
       () async {
         final mockClient = MockClient((http.Request request) async {
-          expect(
-            request.url.queryParameters['api_key'] ??
-                request.bodyFields['api_key'],
-            'test-api-key-1',
-          );
+          expect(request.headers['X-API-Key'], 'test-api-key-1');
 
           if (request.url.path.endsWith('/api/status/version.php')) {
             return http.Response(
               jsonEncode(<String, dynamic>{
                 'success': true,
-                'version': 'v2.42.1',
-                'version_number': '2.42.1',
+                'version': 'v2.45.0',
               }),
               200,
             );
@@ -51,11 +127,14 @@ void main() {
                 'user': <String, dynamic>{
                   'id': 1,
                   'username': 'testuser',
+                  'firstname': 'Test',
+                  'lastname': 'Admin',
                   'email': 'user@example.test',
                   'main_currency': 1,
                   'avatar': 'images/uploads/logos/avatars/default.png',
                   'language': 'tr',
                   'budget': 500.0,
+                  'totp_enabled': 1,
                 },
               }),
               200,
@@ -65,6 +144,7 @@ void main() {
           if (request.url.path.endsWith(
             '/api/subscriptions/get_subscriptions.php',
           )) {
+            expect(request.url.queryParameters['convert_currency'], 'false');
             return http.Response(
               jsonEncode(<String, dynamic>{
                 'success': true,
@@ -84,6 +164,7 @@ void main() {
                     'payment_method_id': 1,
                     'payer_user_id': 1,
                     'category_id': 1,
+                    'folder_id': 3,
                     'notify': 1,
                     'notify_days_before': 2,
                     'url': 'https://acme.example.test',
@@ -104,6 +185,8 @@ void main() {
             expect(request.method, 'POST');
             expect(request.bodyFields['action'], 'add');
             expect(request.bodyFields['name'], 'Beta Stream');
+            expect(request.bodyFields['category_id'], '1,2');
+            expect(request.bodyFields['folder_id'], '3');
             return http.Response(
               jsonEncode(<String, dynamic>{
                 'success': true,
@@ -139,14 +222,17 @@ void main() {
           httpClient: mockClient,
         );
 
-        expect(await client.getVersion(), 'v2.42.1');
+        expect(await client.getVersion(), 'v2.45.0');
         final user = await client.getUser();
         expect(user.username, 'testuser');
-        expect(user.budget, 500.0);
+        expect(user.isAdmin, isTrue);
+        expect(user.displayName, 'Test Admin');
+        expect(user.totpEnabled, isTrue);
 
         final subs = await client.getSubscriptions();
         expect(subs.length, 1);
         expect(subs.first.name, 'Acme Cloud');
+        expect(subs.first.folderId, 3);
         expect(subs.first.billingCycleLabel(), 'Monthly');
         expect(subs.first.billingCycleLabel(lang: 'tr'), 'Aylık');
 
@@ -158,6 +244,8 @@ void main() {
             cycle: 3,
             frequency: 1,
             nextPayment: '2026-12-20',
+            categoryIds: <int>[1, 2],
+            folderId: 3,
           ),
         );
         expect(addedId, 55);
@@ -171,77 +259,178 @@ void main() {
     );
 
     test(
-      'calls currency, payment method, fixer, notification, and admin APIs',
+      'calls folders, clone, renew, bulk_edit, notifications, AI, and all admin APIs',
       () async {
         final mockClient = MockClient((http.Request request) async {
           final p = request.url.path;
-          if (p.endsWith('/api/fixer/get_fixer.php')) {
+          if (p.endsWith('/api/folders/get_folders.php')) {
             return http.Response(
               jsonEncode(<String, dynamic>{
                 'success': true,
-                'fixer': <String, dynamic>{
-                  'provider': 2,
-                  'provider_name': 'Frankfurter',
-                  'api_key': '',
-                },
+                'folders': <Map<String, dynamic>>[
+                  <String, dynamic>{
+                    'id': 3,
+                    'name': 'Work',
+                    'color': '#2563eb',
+                    'order': 1,
+                    'count': 2,
+                  },
+                ],
               }),
               200,
             );
           }
-          if (p.endsWith('/api/fixer/set_fixer.php')) {
-            expect(request.bodyFields['provider'], '2');
+          if (p.endsWith('/api/subscriptions/clone.php')) {
+            expect(request.bodyFields['id'], '11');
             return http.Response(
-              jsonEncode(<String, dynamic>{'success': true}),
+              jsonEncode(<String, dynamic>{
+                'success': true,
+                'subscriptionId': 99,
+              }),
               200,
             );
           }
-          if (p.endsWith('/api/currencies/set_currencies.php')) {
-            expect(request.bodyFields['action'], 'add');
-            expect(request.bodyFields['code'], 'EUR');
+          if (p.endsWith('/api/subscriptions/bulk_edit.php')) {
+            expect(request.bodyFields['ids'], '1,2');
+            expect(request.bodyFields['action'], 'enable_notifications');
             return http.Response(
-              jsonEncode(<String, dynamic>{'success': true}),
+              jsonEncode(<String, dynamic>{'success': true, 'count': 2}),
               200,
             );
           }
-          if (p.endsWith('/api/payment_methods/set_payment_methods.php')) {
+          if (p.endsWith('/api/currencies/update_rates.php')) {
             return http.Response(
-              jsonEncode(<String, dynamic>{'success': true}),
+              jsonEncode(<String, dynamic>{
+                'success': true,
+                'message': 'Rates updated successfully.',
+              }),
               200,
             );
           }
-          if (p.endsWith('/api/notifications/get_notification_settings.php')) {
-            return http.Response.bytes(
-              utf8.encode(
-                jsonEncode(<String, dynamic>{
-                  'success': true,
-                  'notification_settings': <String, dynamic>{
-                    'days': 3,
-                    'email_notifications': <String, dynamic>{'enabled': 1},
-                    'discord_notifications': <String, dynamic>{'enabled': 0},
-                    'telegram_notifications': <String, dynamic>{'enabled': 1},
+          if (p.endsWith('/api/notifications/set_notification_settings.php')) {
+            final body = jsonDecode(request.body) as Map<String, dynamic>;
+            expect(body['channel'], 'discord');
+            expect(body['enabled'], 1);
+            return http.Response(
+              jsonEncode(<String, dynamic>{
+                'success': true,
+                'message': 'Saved',
+              }),
+              200,
+            );
+          }
+          if (p.endsWith('/api/ai/get_ai.php')) {
+            return http.Response(
+              jsonEncode(<String, dynamic>{
+                'success': true,
+                'providers': <Map<String, dynamic>>[
+                  <String, dynamic>{
+                    'id': 1,
+                    'type': 'gemini',
+                    'model': 'gemini-2.5-flash',
+                    'enabled': 1,
+                    'run_schedule': 'weekly',
+                    'selected': 1,
+                    'api_key': '********',
                   },
-                }),
-              ),
+                ],
+                'recommendations': <Map<String, dynamic>>[
+                  <String, dynamic>{
+                    'id': 5,
+                    'title': 'Consolidate Cloud',
+                    'description': 'Merge two storage plans.',
+                  },
+                ],
+              }),
               200,
-              headers: const <String, String>{
-                'content-type': 'application/json; charset=utf-8',
-              },
+            );
+          }
+          if (p.endsWith('/api/ai/get_models.php')) {
+            // Ensure third-party api_key does not overwrite Wallos X-API-Key header
+            expect(request.headers['X-API-Key'], 'test-api-key-1');
+            final body = jsonDecode(request.body) as Map<String, dynamic>;
+            expect(body['api_key'], 'provider-key-1');
+            return http.Response(
+              jsonEncode(<String, dynamic>{
+                'success': true,
+                'models': <String>['model-a', 'model-b'],
+              }),
+              200,
             );
           }
           if (p.endsWith('/api/admin/get_admin_settings.php')) {
             return http.Response(
               jsonEncode(<String, dynamic>{
                 'success': true,
+                'current_version': 'v2.45.0',
+                'unused_logos': 4,
+                'managed_fields': <String, String>{'max_users': 'MAX_USERS'},
                 'admin_settings': <String, dynamic>{
                   'registrations_open': 1,
                   'max_users': 50,
                   'require_email_verification': 0,
                   'server_url': 'https://wallos.example.test',
+                  'smtp_address': 'smtp.example.test',
+                  'smtp_port': 587,
+                  'encryption': 'tls',
+                  'smtp_password': '********',
                   'login_disabled': 0,
                   'update_notification': 1,
-                  'oidc_oauth_enabled': 0,
+                  'oidc_oauth_enabled': 1,
                 },
               }),
+              200,
+            );
+          }
+          if (p.endsWith('/api/admin/get_users.php')) {
+            return http.Response(
+              jsonEncode(<String, dynamic>{
+                'success': true,
+                'users': <Map<String, dynamic>>[
+                  <String, dynamic>{
+                    'id': 1,
+                    'username': 'admin',
+                    'email': 'admin@example.test',
+                  },
+                  <String, dynamic>{
+                    'id': 2,
+                    'username': 'member1',
+                    'email': 'm1@example.test',
+                  },
+                ],
+              }),
+              200,
+            );
+          }
+          if (p.endsWith('/api/admin/get_oidc_settings.php')) {
+            return http.Response(
+              jsonEncode(<String, dynamic>{
+                'success': true,
+                'oidc_enabled': 1,
+                'managed_fields': <String, String>{},
+                'oidc_settings': <String, dynamic>{
+                  'name': 'TestOIDC',
+                  'client_id': 'client-1',
+                  'client_secret': '********',
+                  'auth_style': 'auto',
+                },
+              }),
+              200,
+            );
+          }
+          if (p.endsWith('/api/admin/run_job.php')) {
+            expect(request.bodyFields['job'], 'checkforupdates');
+            return http.Response(
+              jsonEncode(<String, dynamic>{
+                'success': true,
+                'output': 'Up to date',
+              }),
+              200,
+            );
+          }
+          if (p.endsWith('/api/admin/delete_unused_logos.php')) {
+            return http.Response(
+              jsonEncode(<String, dynamic>{'success': true, 'count': 4}),
               200,
             );
           }
@@ -259,30 +448,113 @@ void main() {
           httpClient: mockClient,
         );
 
-        final fixer = await client.getFixer();
-        expect(fixer, isNotNull);
-        expect(fixer!.provider, 2);
-        expect(fixer.providerName, 'Frankfurter');
-        await client.setFixer(provider: 2);
+        final folders = await client.getFolders();
+        expect(folders.length, 1);
+        expect(folders.first.name, 'Work');
 
-        await client.addCurrency(
-          name: 'Euro',
-          symbol: '€',
-          code: 'eur',
-          rate: 1.0,
+        expect(await client.cloneSubscription(11), 99);
+        expect(
+          await client.bulkEditSubscriptions(
+            ids: <int>[1, 2],
+            action: 'enable_notifications',
+          ),
+          2,
         );
-        await client.addPaymentMethod(name: 'TestCard2');
-        await client.togglePaymentMethod(id: 1, enabled: false);
+        expect(
+          await client.updateCurrencyRates(),
+          'Rates updated successfully.',
+        );
+        await client.toggleNotificationChannel(
+          channel: 'discord',
+          enabled: true,
+        );
 
-        final notif = await client.getNotificationSettings();
-        expect(notif, isNotNull);
-        expect(notif!.days, 3);
-        expect(notif.enabledChannels, <String>['Email', 'Telegram']);
+        final ai = await client.getAiState();
+        expect(ai, isNotNull);
+        expect(ai!.isEnabled, isTrue);
+        expect(ai.recommendations.length, 1);
+        expect(
+          await client.fetchAiModels(type: 'gemini', apiKey: 'provider-key-1'),
+          <String>['model-a', 'model-b'],
+        );
 
         final admin = await client.getAdminSettings();
         expect(admin, isNotNull);
         expect(admin!.maxUsers, 50);
-        expect(admin.registrationsOpen, isTrue);
+        expect(admin.unusedLogos, 4);
+        expect(admin.isManaged('max_users'), isTrue);
+        expect(admin.smtpPasswordSet, isTrue);
+
+        final users = await client.getAdminUsers();
+        expect(users.length, 2);
+        expect(users.first.isAdmin, isTrue);
+
+        final oidc = await client.getOidcSettings();
+        expect(oidc, isNotNull);
+        expect(oidc!.enabled, isTrue);
+        expect(oidc.name, 'TestOIDC');
+        expect(oidc.clientSecretSet, isTrue);
+
+        expect(await client.runAdminJob('checkforupdates'), 'Up to date');
+        expect(await client.deleteUnusedLogos(), 4);
+      },
+    );
+
+    test(
+      'does not retry POST mutations and redacts sensitive fields in errors',
+      () async {
+        var getAttempts = 0;
+        var postAttempts = 0;
+        final mockClient = MockClient((http.Request request) async {
+          if (request.method == 'GET') {
+            getAttempts++;
+            if (getAttempts == 1) {
+              throw http.ClientException(
+                'Connection closed before full header was received',
+                request.url,
+              );
+            }
+            return http.Response(
+              jsonEncode(<String, dynamic>{
+                'success': true,
+                'version': 'v2.45.0',
+              }),
+              200,
+            );
+          }
+          postAttempts++;
+          throw http.ClientException(
+            'Connection closed before full header was received',
+            request.url,
+          );
+        });
+
+        final client = WallosApiClient(
+          config: const WallosServerConfig(
+            baseUrl: 'https://wallos.example.test',
+            apiKey: 'test-api-key-1',
+          ),
+          httpClient: mockClient,
+        );
+
+        expect(await client.getVersion(), 'v2.45.0');
+        expect(getAttempts, 2);
+
+        await expectLater(
+          client.markPaid(11),
+          throwsA(isA<WallosApiException>()),
+        );
+        expect(postAttempts, 1);
+
+        final sanitized = WallosApiClient.sanitizeErrorMessage(
+          http.ClientException(
+            'Connection closed before full header was received',
+            Uri.parse(
+              'https://wallos.example.test/api/currencies/get_currencies.php?api_key=test-token-1',
+            ),
+          ),
+        );
+        expect(sanitized, isNot(contains('test-token-1')));
       },
     );
 
@@ -326,51 +598,6 @@ void main() {
           ),
           DateTime(2026, 1, 10),
         );
-      },
-    );
-
-    test(
-      'retries transient ClientException and redacts api_key in sanitized error messages',
-      () async {
-        var attempts = 0;
-        final mockClient = MockClient((http.Request request) async {
-          expect(request.headers['Connection'], 'close');
-          attempts++;
-          if (attempts == 1) {
-            throw http.ClientException(
-              'Connection closed before full header was received',
-              request.url,
-            );
-          }
-          return http.Response(
-            jsonEncode(<String, dynamic>{
-              'success': true,
-              'version': 'v2.43.0',
-            }),
-            200,
-          );
-        });
-
-        final client = WallosApiClient(
-          config: const WallosServerConfig(
-            baseUrl: 'https://wallos.example.test',
-            apiKey: 'test-api-key-1',
-          ),
-          httpClient: mockClient,
-        );
-
-        expect(await client.getVersion(), 'v2.43.0');
-        expect(attempts, 2);
-
-        final sanitized = WallosApiClient.sanitizeErrorMessage(
-          http.ClientException(
-            'Connection closed before full header was received',
-            Uri.parse(
-              'https://wallos.example.test/api/currencies/get_currencies.php?api_key=test-token-1',
-            ),
-          ),
-        );
-        expect(sanitized, isNot(contains('test-token-1')));
       },
     );
 
